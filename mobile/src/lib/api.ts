@@ -36,8 +36,9 @@ export const api = async <T>(
   // Un FormData (envoi de fichiers) part tel quel : fetch ajoute lui-même
   // l'en-tête multipart avec sa délimitation.
   const isFormData = init.body instanceof FormData;
+  const sentToken = authToken;
   const headers: Record<string, string> = { "X-Client": "mobile" };
-  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
   if (init.body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json";
   }
@@ -63,7 +64,9 @@ export const api = async <T>(
   if (!response.ok) {
     // 403 n'est pas pris en compte : il signale aussi un simple refus
     // (ex. événement dont on n'est pas membre) sans que la session soit morte.
-    if (response.status === 401 && authToken) {
+    // Un 401 sur un ancien token (remplacé depuis par un changement de mot
+    // de passe) ne doit pas fermer la session actuelle.
+    if (response.status === 401 && sentToken && sentToken === authToken) {
       onUnauthorized?.();
     }
     throw new ApiError(

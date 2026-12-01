@@ -19,6 +19,26 @@ export type User = {
   username: string;
   email: string;
   plan: string;
+  picture: string | null;
+};
+
+type Profile = Pick<User, "username" | "picture">;
+
+const loadProfile = async (userId: number): Promise<Profile> => {
+  const [name, photo] = await Promise.all([
+    api<{ username: string }>(`/api/username/${userId}`),
+    api<{ user_profile_picture: string | null }>(`/api/users/${userId}/photo`),
+  ]);
+  return { username: name.username, picture: photo.user_profile_picture };
+};
+
+// authVerif lit le pseudo dans le token, qui garde l'ancien après un
+// changement : le pseudo et la photo à jour sont lus en base. Si cette
+// lecture échoue, la session s'ouvre quand même avec le pseudo du token.
+const loadUser = async (): Promise<User> => {
+  const me = await api<Omit<User, "picture">>("/api/auth/authVerif");
+  const profile = await loadProfile(me.id).catch(() => ({ picture: null }));
+  return { ...me, ...profile };
 };
 
 type AuthContextValue = {
@@ -27,6 +47,14 @@ type AuthContextValue = {
   isRestoring: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<void>;
+  // Applique un changement de profil déjà enregistré par le serveur.
+  updateUser: (changes: Partial<Profile>) => void;
+  // Relit le profil sur le serveur ; en cas d'échec, garde l'actuel.
+  refreshUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -66,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!saved) return;
 
         setAuthToken(saved);
-        const me = await api<User>("/api/auth/authVerif");
+        const me = await loadUser();
         setToken(saved);
         setUser(me);
       } catch (error) {
@@ -92,15 +120,69 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     setAuthToken(result.token);
-    const me = await api<User>("/api/auth/authVerif");
+    const me = await loadUser();
     await SecureStore.setItemAsync(TOKEN_KEY, result.token);
     setToken(result.token);
     setUser(me);
   }, []);
 
+  // Le changement invalide tous les tokens, y compris celui de l'app, et
+  // coupe le temps réel : le serveur renvoie un nouveau token. setToken
+  // relance la connexion temps réel avec lui.
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      const result = await api<{ token: string }>("/api/auth/change-password", {
+        method: "PUT",
+        body: { currentPassword, newPassword },
+      });
+
+      setAuthToken(result.token);
+      setToken(result.token);
+      // Le mot de passe est déjà changé : si l'enregistrement échoue, il
+      // faudra seulement se reconnecter au prochain lancement.
+      await SecureStore.setItemAsync(TOKEN_KEY, result.token).catch(() => {});
+    },
+    [],
+  );
+
+  const updateUser = useCallback((changes: Partial<Profile>) => {
+    setUser((current) => (current ? { ...current, ...changes } : current));
+  }, []);
+
+  const userId = user?.id;
+  const refreshUser = useCallback(async () => {
+    if (userId === undefined) return;
+
+    try {
+      const profile = await loadProfile(userId);
+      // Ignoré si la session a été fermée ou a changé entre-temps.
+      setUser((current) =>
+        current?.id === userId ? { ...current, ...profile } : current,
+      );
+    } catch {}
+  }, [userId]);
+
   const value = useMemo(
-    () => ({ user, token, isRestoring, login, logout }),
-    [user, token, isRestoring, login, logout],
+    () => ({
+      user,
+      token,
+      isRestoring,
+      login,
+      logout,
+      changePassword,
+      updateUser,
+      refreshUser,
+    }),
+    [
+      user,
+      token,
+      isRestoring,
+      login,
+      logout,
+      changePassword,
+      updateUser,
+      refreshUser,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

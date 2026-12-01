@@ -1,30 +1,14 @@
 import { Image } from "expo-image";
-import { useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
-import { api } from "@/lib/api";
 import { imageUrl } from "@/lib/imageUrl";
 
 export function AppHeader() {
-  const { user, logout } = useAuth();
-  const [photo, setPhoto] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!user) return;
-
-    api<{ user_profile_picture: string | null }>(`/api/users/${user.id}/photo`)
-      .then((result) => setPhoto(imageUrl(result.user_profile_picture)))
-      .catch(() => setPhoto(null));
-  }, [user]);
-
-  const openMenu = () => {
-    Alert.alert(user?.username ?? "Mon compte", user?.email, [
-      { text: "Annuler", style: "cancel" },
-      { text: "Se déconnecter", style: "destructive", onPress: logout },
-    ]);
-  };
+  const { user } = useAuth();
+  const photo = imageUrl(user?.picture);
 
   return (
     <View style={styles.header}>
@@ -39,10 +23,10 @@ export function AppHeader() {
       </View>
 
       <Pressable
-        onPress={openMenu}
+        onPress={() => router.push("/profil")}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel="Mon compte"
+        accessibilityLabel="Mon profil"
         style={styles.avatar}
       >
         {photo ? (

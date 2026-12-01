@@ -29,6 +29,8 @@ export type GroupMember = {
 export type Group = {
   host_id: number;
   members: GroupMember[];
+  // Rempli seulement pour l'hôte ; vide pour les autres membres.
+  banned: GroupMember[];
 };
 
 export type EventFilter = "ongoing" | "finished" | "all";
