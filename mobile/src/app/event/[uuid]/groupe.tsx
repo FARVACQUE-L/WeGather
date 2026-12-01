@@ -1,7 +1,17 @@
 import { Image } from "expo-image";
-import { CalendarDays, Crown, MapPin, Share2 } from "lucide-react-native";
-import { useMemo, useState } from "react";
 import {
+  CalendarDays,
+  Crown,
+  type LucideIcon,
+  MapPin,
+  Share2,
+  UserCheck,
+  UserX,
+} from "lucide-react-native";
+import { type ReactNode, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -16,6 +26,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useEvent } from "@/context/EventContext";
+import { ApiError, api } from "@/lib/api";
 import { formatLongDate } from "@/lib/dates";
 import { imageUrl } from "@/lib/imageUrl";
 import type { GroupMember } from "@/types/event";
@@ -27,8 +38,10 @@ const PRESENCE_LABELS = {
 
 export default function GroupScreen() {
   const { user } = useAuth();
-  const { event, group, reload } = useEvent();
+  const { uuid, event, group, reload } = useEvent();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  // Membre en cours de bannissement ou de débannissement.
+  const [pendingId, setPendingId] = useState<number | null>(null);
 
   // L'hôte en premier, puis l'ordre renvoyé par le serveur.
   const members = useMemo(
@@ -45,6 +58,59 @@ export default function GroupScreen() {
 
   // Le layout n'affiche les onglets qu'une fois l'événement chargé.
   if (!event || !group) return null;
+
+  const iAmHost = group.host_id === user?.id;
+
+  const ban = async (member: GroupMember) => {
+    setPendingId(member.euj_id_user);
+    try {
+      await api(`/api/events/${uuid}/ban/${member.euj_id_user}`, {
+        method: "POST",
+      });
+      await reload();
+    } catch (error) {
+      Alert.alert(
+        "Le bannissement a échoué",
+        error instanceof ApiError ? error.message : "Erreur serveur",
+      );
+    } finally {
+      setPendingId(null);
+    }
+  };
+
+  const confirmBan = (member: GroupMember) =>
+    Alert.alert(
+      `Bannir ${member.user_username} ?`,
+      "Ce membre sera retiré de l'événement et ne pourra plus le rejoindre tant que tu ne l'auras pas débanni.",
+      [
+        { text: "Annuler", style: "cancel" },
+        { text: "Bannir", style: "destructive", onPress: () => ban(member) },
+      ],
+    );
+
+  const unban = async (member: GroupMember) => {
+    setPendingId(member.euj_id_user);
+    try {
+      await api(`/api/events/${uuid}/ban/${member.euj_id_user}`, {
+        method: "DELETE",
+      }).catch((error) => {
+        // 404 : déjà débanni ailleurs (sur le site par exemple).
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      });
+      await reload();
+      Alert.alert(
+        "Membre débanni",
+        `${member.user_username} peut de nouveau rejoindre l'événement avec son code.`,
+      );
+    } catch (error) {
+      Alert.alert(
+        "Le débannissement a échoué",
+        error instanceof ApiError ? error.message : "Erreur serveur",
+      );
+    } finally {
+      setPendingId(null);
+    }
+  };
 
   const refresh = async () => {
     setIsRefreshing(true);
@@ -125,9 +191,49 @@ export default function GroupScreen() {
               member={member}
               isHost={member.euj_id_user === group.host_id}
               isMe={member.euj_id_user === user?.id}
+              action={
+                iAmHost &&
+                member.euj_id_user !== group.host_id && (
+                  <MemberAction
+                    Icon={UserX}
+                    label="Bannir"
+                    accessibilityLabel={`Bannir ${member.user_username}`}
+                    color={colors.negative}
+                    isPending={pendingId === member.euj_id_user}
+                    disabled={pendingId !== null}
+                    onPress={() => confirmBan(member)}
+                  />
+                )
+              }
             />
           ))}
         </View>
+
+        {iAmHost && group.banned.length > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>
+              Bannis{" "}
+              <Text style={styles.sectionCount}>({group.banned.length})</Text>
+            </Text>
+            {group.banned.map((member) => (
+              <MemberRow
+                key={member.euj_id_user}
+                member={member}
+                action={
+                  <MemberAction
+                    Icon={UserCheck}
+                    label="Débannir"
+                    accessibilityLabel={`Débannir ${member.user_username}`}
+                    color={colors.title}
+                    isPending={pendingId === member.euj_id_user}
+                    disabled={pendingId !== null}
+                    onPress={() => unban(member)}
+                  />
+                }
+              />
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -135,12 +241,15 @@ export default function GroupScreen() {
 
 function MemberRow({
   member,
-  isHost,
-  isMe,
+  isHost = false,
+  isMe = false,
+  action,
 }: {
   member: GroupMember;
-  isHost: boolean;
-  isMe: boolean;
+  isHost?: boolean;
+  isMe?: boolean;
+  // Bouton facultatif à droite (bannir ou débannir).
+  action?: ReactNode;
 }) {
   const photo = imageUrl(member.user_profile_picture);
 
@@ -174,7 +283,48 @@ function MemberRow({
           <Text style={styles.hostText}>Hôte</Text>
         </View>
       )}
+      {action}
     </View>
+  );
+}
+
+function MemberAction({
+  Icon,
+  label,
+  accessibilityLabel,
+  color,
+  isPending,
+  disabled,
+  onPress,
+}: {
+  Icon: LucideIcon;
+  label: string;
+  accessibilityLabel: string;
+  color: string;
+  isPending: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.memberAction,
+        (pressed || (disabled && !isPending)) && styles.pressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled, busy: isPending }}
+    >
+      {isPending ? (
+        <ActivityIndicator size="small" color={color} />
+      ) : (
+        <Icon size={16} color={color} />
+      )}
+      <Text style={[styles.memberActionText, { color }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -314,6 +464,21 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 20,
     backgroundColor: "#ffdcc4",
+  },
+  memberAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.neutral,
+  },
+  memberActionText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
   },
   hostText: {
     fontFamily: fonts.semiBold,
