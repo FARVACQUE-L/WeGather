@@ -1,6 +1,5 @@
 import { router, useFocusEffect } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
-import { KeyRound } from "lucide-react-native";
+import { KeyRound, Plus } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -16,7 +15,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppHeader } from "@/components/AppHeader";
 import { EventCard } from "@/components/EventCard";
 import { JoinEventModal } from "@/components/JoinEventModal";
-import { SITE_URL } from "@/constants/config";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, api } from "@/lib/api";
@@ -55,8 +53,8 @@ export default function EventsScreen() {
     }
   }, []);
 
-  // Rechargé à chaque retour sur l'écran : un événement quitté
-  // disparaît ainsi de la liste.
+  // Rechargé à chaque retour sur l'écran, pour suivre les événements
+  // créés, rejoints ou quittés.
   useFocusEffect(
     useCallback(() => {
       loadEvents().finally(() => setIsLoading(false));
@@ -147,17 +145,35 @@ export default function EventsScreen() {
                 );
               })}
             </View>
-            <Pressable
-              onPress={() => setIsJoinOpen(true)}
-              style={({ pressed }) => [
-                styles.joinButton,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-            >
-              <KeyRound size={18} color={colors.neutral} />
-              <Text style={styles.joinText}>Rejoindre un événement</Text>
-            </Pressable>
+            <View style={styles.actions}>
+              <Pressable
+                onPress={() => router.push("/event-form")}
+                style={({ pressed }) => [
+                  styles.action,
+                  styles.createAction,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Créer un événement"
+              >
+                <Plus size={18} color={colors.neutral} />
+                <Text style={[styles.actionText, styles.createText]}>
+                  Créer
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setIsJoinOpen(true)}
+                style={({ pressed }) => [
+                  styles.action,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Rejoindre un événement"
+              >
+                <KeyRound size={18} color={colors.title} />
+                <Text style={styles.actionText}>Rejoindre</Text>
+              </Pressable>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -176,16 +192,6 @@ export default function EventsScreen() {
           ) : (
             <View style={styles.empty}>
               <Text style={styles.emptyText}>{EMPTY_MESSAGES[filter]}</Text>
-              <Pressable
-                onPress={() =>
-                  WebBrowser.openBrowserAsync(`${SITE_URL}/homeevents`)
-                }
-                hitSlop={8}
-              >
-                <Text style={styles.emptyLink}>
-                  Créer un événement sur le site
-                </Text>
-              </Pressable>
             </View>
           )
         }
@@ -255,18 +261,33 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: colors.neutral,
   },
-  joinButton: {
+  actions: {
+    flexDirection: "row",
+    gap: spacing.md,
+    alignSelf: "stretch",
+  },
+  action: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: spacing.sm,
-    height: 42,
-    paddingHorizontal: spacing.lg,
+    height: 44,
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.neutral,
+  },
+  createAction: {
+    borderColor: colors.accentDark,
     backgroundColor: colors.accentDark,
   },
-  joinText: {
+  actionText: {
     fontFamily: fonts.semiBold,
     fontSize: 14,
+    color: colors.title,
+  },
+  createText: {
     color: colors.neutral,
   },
   pressed: {

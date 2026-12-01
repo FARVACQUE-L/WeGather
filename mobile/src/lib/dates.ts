@@ -20,6 +20,12 @@ export const parseDay = (date: string): Date => {
   return new Date(year, month - 1, day);
 };
 
+const pad = (value: number) => String(value).padStart(2, "0");
+
+// Inverse de parseDay : "AAAA-MM-JJ" en heure locale.
+export const toDayString = (date: Date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
 export const formatDay = (date: string) => `${parseDay(date).getDate()}`;
 
 export const formatMonth = (date: string) => MONTHS[parseDay(date).getMonth()];

@@ -13,12 +13,9 @@ import {
 } from "react-native";
 
 import { colors, fonts, spacing } from "@/constants/theme";
-import { parseDay } from "@/lib/dates";
+import { parseDay, toDayString } from "@/lib/dates";
 
 const pad = (value: number) => String(value).padStart(2, "0");
-
-const toDayString = (date: Date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 const toTimeString = (date: Date) =>
   `${pad(date.getHours())}:${pad(date.getMinutes())}`;
