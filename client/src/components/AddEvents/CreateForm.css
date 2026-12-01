@@ -186,3 +186,21 @@
     }
   }
 }
+@media screen and (min-width: 429px) {
+  .CreateForm-Body:has(.CreateForm-Error) .ImageCropper {
+    gap: 0.25rem;
+
+    .ImageCropper-Frame,
+    .ImageCropper-Zoom {
+      width: 11rem;
+    }
+    .ImageCropper-Hint {
+      font-size: 0.65rem;
+    }
+  }
+}
+@media screen and (min-width: 429px) and (max-height: 720px) {
+  .CreateForm-Body:has(.CreateForm-Error) .ImageCropper .ImageCropper-Frame {
+    width: 7.5rem;
+  }
+}
