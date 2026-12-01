@@ -1,6 +1,6 @@
-import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { KeyRound, Plus } from "lucide-react-native";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -14,7 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/components/AppHeader";
 import { EventCard } from "@/components/EventCard";
-import { SITE_URL } from "@/constants/config";
+import { JoinEventModal } from "@/components/JoinEventModal";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, api } from "@/lib/api";
@@ -40,6 +40,7 @@ export default function EventsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [isJoinOpen, setIsJoinOpen] = useState(false);
 
   const loadEvents = useCallback(async () => {
     try {
@@ -52,9 +53,29 @@ export default function EventsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    loadEvents().finally(() => setIsLoading(false));
-  }, [loadEvents]);
+  // Rechargé à chaque retour sur l'écran, pour suivre les événements
+  // créés, rejoints ou quittés.
+  useFocusEffect(
+    useCallback(() => {
+      loadEvents().finally(() => setIsLoading(false));
+    }, [loadEvents]),
+  );
+
+  const openEvent = (uuid: string) =>
+    router.push({ pathname: "/event/[uuid]", params: { uuid } });
+
+  const joinEvent = async (code: string) => {
+    try {
+      const event = await api<EventData>("/api/events/join", {
+        method: "POST",
+        body: { event_link_key: code },
+      });
+      setIsJoinOpen(false);
+      openEvent(event.event_uuid);
+    } catch (error) {
+      return error instanceof ApiError ? error.message : "Erreur serveur";
+    }
+  };
 
   const refresh = async () => {
     setIsRefreshing(true);
@@ -124,6 +145,35 @@ export default function EventsScreen() {
                 );
               })}
             </View>
+            <View style={styles.actions}>
+              <Pressable
+                onPress={() => router.push("/event-form")}
+                style={({ pressed }) => [
+                  styles.action,
+                  styles.createAction,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Créer un événement"
+              >
+                <Plus size={18} color={colors.neutral} />
+                <Text style={[styles.actionText, styles.createText]}>
+                  Créer
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setIsJoinOpen(true)}
+                style={({ pressed }) => [
+                  styles.action,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Rejoindre un événement"
+              >
+                <KeyRound size={18} color={colors.title} />
+                <Text style={styles.actionText}>Rejoindre</Text>
+              </Pressable>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -142,16 +192,6 @@ export default function EventsScreen() {
           ) : (
             <View style={styles.empty}>
               <Text style={styles.emptyText}>{EMPTY_MESSAGES[filter]}</Text>
-              <Pressable
-                onPress={() =>
-                  WebBrowser.openBrowserAsync(`${SITE_URL}/homeevents`)
-                }
-                hitSlop={8}
-              >
-                <Text style={styles.emptyLink}>
-                  Créer ou rejoindre un événement sur le site
-                </Text>
-              </Pressable>
             </View>
           )
         }
@@ -159,14 +199,15 @@ export default function EventsScreen() {
           <EventCard
             event={item}
             isHost={item.event_id_host === user?.id}
-            onPress={() =>
-              router.push({
-                pathname: "/event/[uuid]",
-                params: { uuid: item.event_uuid },
-              })
-            }
+            onPress={() => openEvent(item.event_uuid)}
           />
         )}
+      />
+
+      <JoinEventModal
+        visible={isJoinOpen}
+        onCancel={() => setIsJoinOpen(false)}
+        onSubmit={joinEvent}
       />
     </SafeAreaView>
   );
@@ -219,6 +260,38 @@ const styles = StyleSheet.create({
   },
   filterTextActive: {
     color: colors.neutral,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: spacing.md,
+    alignSelf: "stretch",
+  },
+  action: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    height: 44,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.neutral,
+  },
+  createAction: {
+    borderColor: colors.accentDark,
+    backgroundColor: colors.accentDark,
+  },
+  actionText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+    color: colors.title,
+  },
+  createText: {
+    color: colors.neutral,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   loader: {
     marginTop: spacing.xl,

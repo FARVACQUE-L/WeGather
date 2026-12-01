@@ -101,10 +101,14 @@ const add: RequestHandler = async (req, res, next) => {
       await userRepository.readUserPlan(event_id_host),
     );
     const hostedEvents = await eventRepository.countHostedEvents(event_id_host);
-    if (hostedEvents >= maxHostedEvents) {
+    if (hostedEvents.total >= maxHostedEvents) {
       if (req.file) fs.rmSync(req.file.path, { force: true });
+      const bannedNotice =
+        hostedEvents.banned > 0
+          ? " Un événement banni compte dans cette limite jusqu'à sa suppression."
+          : "";
       res.status(403).json({
-        message: `Vous ne pouvez pas créer plus de ${maxHostedEvents} événements avec votre formule.`,
+        message: `Vous ne pouvez pas créer plus de ${maxHostedEvents} événements avec votre formule.${bannedNotice}`,
       });
       return;
     }

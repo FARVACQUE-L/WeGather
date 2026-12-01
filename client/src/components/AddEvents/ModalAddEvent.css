@@ -5,6 +5,12 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+  overflow-y: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 .ModalAddEvent-Backdrop::backdrop {
   background: rgba(0, 0, 0, 0.55);
@@ -35,12 +41,6 @@
     max-height: calc(100dvh - 2rem);
     padding: 0;
     border-radius: 2rem;
-    overflow-y: auto;
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
   }
   .ModalAddEvent-Global {
     width: 100%;
