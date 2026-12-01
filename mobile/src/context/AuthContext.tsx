@@ -47,6 +47,10 @@ type AuthContextValue = {
   isRestoring: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<void>;
   // Applique un changement de profil déjà enregistré par le serveur.
   updateUser: (changes: Partial<Profile>) => void;
   // Relit le profil sur le serveur ; en cas d'échec, garde l'actuel.
@@ -122,6 +126,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me);
   }, []);
 
+  // Le changement invalide tous les tokens, y compris celui de l'app, et
+  // coupe le temps réel : le serveur renvoie un nouveau token. setToken
+  // relance la connexion temps réel avec lui.
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      const result = await api<{ token: string }>("/api/auth/change-password", {
+        method: "PUT",
+        body: { currentPassword, newPassword },
+      });
+
+      setAuthToken(result.token);
+      setToken(result.token);
+      // Le mot de passe est déjà changé : si l'enregistrement échoue, il
+      // faudra seulement se reconnecter au prochain lancement.
+      await SecureStore.setItemAsync(TOKEN_KEY, result.token).catch(() => {});
+    },
+    [],
+  );
+
   const updateUser = useCallback((changes: Partial<Profile>) => {
     setUser((current) => (current ? { ...current, ...changes } : current));
   }, []);
@@ -146,10 +169,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isRestoring,
       login,
       logout,
+      changePassword,
       updateUser,
       refreshUser,
     }),
-    [user, token, isRestoring, login, logout, updateUser, refreshUser],
+    [
+      user,
+      token,
+      isRestoring,
+      login,
+      logout,
+      changePassword,
+      updateUser,
+      refreshUser,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

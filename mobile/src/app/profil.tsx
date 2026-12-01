@@ -1,8 +1,9 @@
 import { Image } from "expo-image";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   Camera,
   ChevronRight,
+  LockKeyhole,
   LogOut,
   type LucideIcon,
   Pencil,
@@ -128,6 +129,11 @@ export default function ProfileScreen() {
           Icon={Pencil}
           title="Changer le pseudo"
           onPress={() => setIsUsernameOpen(true)}
+        />
+        <ProfileEntry
+          Icon={LockKeyhole}
+          title="Changer le mot de passe"
+          onPress={() => router.push("/mot-de-passe")}
         />
 
         <Pressable
