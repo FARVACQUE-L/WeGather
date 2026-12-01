@@ -1,6 +1,7 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { KeyRound } from "lucide-react-native";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -14,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/components/AppHeader";
 import { EventCard } from "@/components/EventCard";
+import { JoinEventModal } from "@/components/JoinEventModal";
 import { SITE_URL } from "@/constants/config";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
@@ -40,6 +42,7 @@ export default function EventsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [isJoinOpen, setIsJoinOpen] = useState(false);
 
   const loadEvents = useCallback(async () => {
     try {
@@ -52,9 +55,29 @@ export default function EventsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    loadEvents().finally(() => setIsLoading(false));
-  }, [loadEvents]);
+  // Rechargé à chaque retour sur l'écran : un événement quitté
+  // disparaît ainsi de la liste.
+  useFocusEffect(
+    useCallback(() => {
+      loadEvents().finally(() => setIsLoading(false));
+    }, [loadEvents]),
+  );
+
+  const openEvent = (uuid: string) =>
+    router.push({ pathname: "/event/[uuid]", params: { uuid } });
+
+  const joinEvent = async (code: string) => {
+    try {
+      const event = await api<EventData>("/api/events/join", {
+        method: "POST",
+        body: { event_link_key: code },
+      });
+      setIsJoinOpen(false);
+      openEvent(event.event_uuid);
+    } catch (error) {
+      return error instanceof ApiError ? error.message : "Erreur serveur";
+    }
+  };
 
   const refresh = async () => {
     setIsRefreshing(true);
@@ -124,6 +147,17 @@ export default function EventsScreen() {
                 );
               })}
             </View>
+            <Pressable
+              onPress={() => setIsJoinOpen(true)}
+              style={({ pressed }) => [
+                styles.joinButton,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+            >
+              <KeyRound size={18} color={colors.neutral} />
+              <Text style={styles.joinText}>Rejoindre un événement</Text>
+            </Pressable>
           </View>
         }
         ListEmptyComponent={
@@ -149,7 +183,7 @@ export default function EventsScreen() {
                 hitSlop={8}
               >
                 <Text style={styles.emptyLink}>
-                  Créer ou rejoindre un événement sur le site
+                  Créer un événement sur le site
                 </Text>
               </Pressable>
             </View>
@@ -159,14 +193,15 @@ export default function EventsScreen() {
           <EventCard
             event={item}
             isHost={item.event_id_host === user?.id}
-            onPress={() =>
-              router.push({
-                pathname: "/event/[uuid]",
-                params: { uuid: item.event_uuid },
-              })
-            }
+            onPress={() => openEvent(item.event_uuid)}
           />
         )}
+      />
+
+      <JoinEventModal
+        visible={isJoinOpen}
+        onCancel={() => setIsJoinOpen(false)}
+        onSubmit={joinEvent}
       />
     </SafeAreaView>
   );
@@ -219,6 +254,23 @@ const styles = StyleSheet.create({
   },
   filterTextActive: {
     color: colors.neutral,
+  },
+  joinButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    height: 42,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 999,
+    backgroundColor: colors.accentDark,
+  },
+  joinText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+    color: colors.neutral,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   loader: {
     marginTop: spacing.xl,
