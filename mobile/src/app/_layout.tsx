@@ -59,6 +59,7 @@ function RootNavigator() {
         <Stack.Screen name="index" />
         <Stack.Screen name="event/[uuid]" />
         <Stack.Screen name="event-form" />
+        <Stack.Screen name="profil" />
       </Stack.Protected>
       <Stack.Protected guard={user === null}>
         <Stack.Screen name="login" />
