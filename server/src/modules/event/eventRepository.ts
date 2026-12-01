@@ -67,10 +67,15 @@ class EventRepository {
   }
   async countHostedEvents(userId: number) {
     const [rows] = await databaseClient.query<Rows>(
-      "SELECT COUNT(*) AS total FROM event WHERE event_id_host = ?",
+      `SELECT COUNT(*) AS total, SUM(event_is_ban = TRUE) AS banned
+      FROM event
+      WHERE event_id_host = ?`,
       [userId],
     );
-    return Number(rows[0].total);
+    return {
+      total: Number(rows[0].total),
+      banned: Number(rows[0].banned),
+    };
   }
   async readHostPlan(eventId: number) {
     const [rows] = await databaseClient.query<Rows>(
