@@ -4,6 +4,8 @@ import {
   Images,
   LogOut,
   type LucideIcon,
+  Pencil,
+  Trash2,
   UsersRound,
 } from "lucide-react-native";
 import { useState } from "react";
@@ -28,36 +30,54 @@ import { ApiError, api } from "@/lib/api";
 export default function PlusScreen() {
   const { uuid, event, group } = useEvent();
   const { user } = useAuth();
-  const [isLeaving, setIsLeaving] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
 
   if (!event || !group) return null;
 
-  // L'hôte ne peut pas quitter son événement (il le supprimera).
   const isHost = group.host_id === user?.id;
 
-  const leave = async () => {
-    setIsLeaving(true);
+  // L'hôte ne peut pas quitter son événement : il peut le supprimer.
+  const exit = isHost
+    ? {
+        Icon: Trash2,
+        title: "Supprimer l'événement",
+        subtitle: "Pour tous les membres, définitivement",
+        path: `/api/event/delete/${uuid}`,
+        confirmTitle: "Supprimer l'événement ?",
+        confirmMessage: `« ${event.event_name} » sera supprimé pour tous les membres, avec ses messages, réservations, dépenses, tâches et photos. Cette action est définitive.`,
+        confirmButton: "Supprimer",
+        errorTitle: "Impossible de supprimer l'événement",
+      }
+    : {
+        Icon: LogOut,
+        title: "Quitter l'événement",
+        subtitle: "Tu pourras revenir avec le code de l'événement",
+        path: `/api/events/${uuid}/leave`,
+        confirmTitle: "Quitter l'événement ?",
+        confirmMessage: `Tu ne feras plus partie de « ${event.event_name} ». Pour revenir, il te faudra à nouveau le code de l'événement.`,
+        confirmButton: "Quitter",
+        errorTitle: "Impossible de quitter l'événement",
+      };
+
+  const exitEvent = async () => {
+    setIsExiting(true);
     try {
-      await api(`/api/events/${uuid}/leave`, { method: "DELETE" });
+      await api(exit.path, { method: "DELETE" });
       router.dismissTo("/");
     } catch (error) {
-      setIsLeaving(false);
+      setIsExiting(false);
       Alert.alert(
-        "Impossible de quitter l'événement",
+        exit.errorTitle,
         error instanceof ApiError ? error.message : "Erreur serveur",
       );
     }
   };
 
-  const confirmLeave = () =>
-    Alert.alert(
-      "Quitter l'événement ?",
-      `Tu ne feras plus partie de « ${event.event_name} ». Pour revenir, il te faudra à nouveau le code de l'événement.`,
-      [
-        { text: "Annuler", style: "cancel" },
-        { text: "Quitter", style: "destructive", onPress: leave },
-      ],
-    );
+  const confirmExit = () =>
+    Alert.alert(exit.confirmTitle, exit.confirmMessage, [
+      { text: "Annuler", style: "cancel" },
+      { text: exit.confirmButton, style: "destructive", onPress: exitEvent },
+    ]);
 
   const memberCount = group.members.length;
   const entries: {
@@ -79,6 +99,14 @@ export default function PlusScreen() {
       href: { pathname: "/event/[uuid]/groupe", params: { uuid } },
     },
   ];
+  if (isHost) {
+    entries.push({
+      Icon: Pencil,
+      title: "Modifier l'événement",
+      subtitle: "Nom, dates, lieu, description et photo",
+      href: { pathname: "/event/[uuid]/modifier", params: { uuid } },
+    });
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
@@ -102,34 +130,28 @@ export default function PlusScreen() {
           </Pressable>
         ))}
 
-        {!isHost && (
-          <Pressable
-            onPress={confirmLeave}
-            disabled={isLeaving}
-            style={({ pressed }) => [
-              styles.entry,
-              styles.leave,
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="button"
-          >
-            <View style={[styles.icon, styles.leaveIcon]}>
-              {isLeaving ? (
-                <ActivityIndicator color={colors.negative} />
-              ) : (
-                <LogOut size={22} color={colors.negative} />
-              )}
-            </View>
-            <View style={styles.text}>
-              <Text style={[styles.title, styles.leaveTitle]}>
-                Quitter l'événement
-              </Text>
-              <Text style={styles.subtitle}>
-                Tu pourras revenir avec le code de l'événement
-              </Text>
-            </View>
-          </Pressable>
-        )}
+        <Pressable
+          onPress={confirmExit}
+          disabled={isExiting}
+          style={({ pressed }) => [
+            styles.entry,
+            styles.exit,
+            pressed && styles.pressed,
+          ]}
+          accessibilityRole="button"
+        >
+          <View style={[styles.icon, styles.exitIcon]}>
+            {isExiting ? (
+              <ActivityIndicator color={colors.negative} />
+            ) : (
+              <exit.Icon size={22} color={colors.negative} />
+            )}
+          </View>
+          <View style={styles.text}>
+            <Text style={[styles.title, styles.exitTitle]}>{exit.title}</Text>
+            <Text style={styles.subtitle}>{exit.subtitle}</Text>
+          </View>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -176,13 +198,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textMuted,
   },
-  leave: {
+  exit: {
     marginTop: spacing.md,
   },
-  leaveIcon: {
+  exitIcon: {
     backgroundColor: "#fdecec",
   },
-  leaveTitle: {
+  exitTitle: {
     color: colors.negative,
   },
   pressed: {

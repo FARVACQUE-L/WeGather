@@ -65,6 +65,7 @@ function EventNavigator() {
       <Stack.Screen name="reservation-form" />
       <Stack.Screen name="galerie" />
       <Stack.Screen name="groupe" />
+      <Stack.Screen name="modifier" />
     </Stack>
   );
 }
