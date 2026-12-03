@@ -12,12 +12,76 @@ import {
   ArrowLeft,
   CalendarSync,
   CircleEllipsis,
+  FileText,
   Gavel,
   Trash2,
 } from "lucide-react";
 import Swal from "sweetalert2";
 
 const API_URL = import.meta.env.VITE_API_URL;
+
+const reportFileUrl = (file: string) =>
+  `${API_URL}/api/admin/report-image/${file}`;
+
+type EvidenceKind = "image" | "checking" | "pdf" | "missing";
+
+// Les pièces jointes sont des images ou des PDF, enregistrées sans
+// extension. On tente l'affichage en image ; en cas d'échec, on demande
+// le type du fichier au serveur (sans le télécharger).
+function EvidenceItem({
+  file,
+  onOpenImage,
+}: {
+  file: string;
+  onOpenImage: (file: string) => void;
+}) {
+  const [kind, setKind] = useState<EvidenceKind>("image");
+  const url = reportFileUrl(file);
+
+  const handleImageError = async () => {
+    setKind("checking");
+    try {
+      const res = await fetch(url, { method: "HEAD", credentials: "include" });
+      const isPdf =
+        res.ok && res.headers.get("Content-Type")?.includes("application/pdf");
+      setKind(isPdf ? "pdf" : "missing");
+    } catch {
+      setKind("missing");
+    }
+  };
+
+  if (kind === "pdf") {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="adminReport-EvidenceBtn adminReport-EvidenceFile"
+      >
+        <FileText size={28} aria-hidden="true" />
+        <span>Ouvrir le PDF</span>
+      </a>
+    );
+  }
+
+  if (kind !== "image") {
+    return (
+      <span className="adminReport-EvidenceFile">
+        {kind === "checking" ? "Chargement..." : "Pièce jointe illisible"}
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className="adminReport-EvidenceBtn"
+      onClick={() => onOpenImage(file)}
+    >
+      <img src={url} alt="preuve jointe" onError={handleImageError} />
+    </button>
+  );
+}
 
 function AdminReport() {
   const { id, type } = useParams();
@@ -261,7 +325,7 @@ function AdminReport() {
 
   const handleImageClick = (image: string) => {
     Swal.fire({
-      imageUrl: `${API_URL}/api/admin/report-image/${image}`,
+      imageUrl: reportFileUrl(image),
       imageAlt: "preuve jointe",
       showConfirmButton: false,
       showCloseButton: false,
@@ -341,16 +405,10 @@ function AdminReport() {
                   <ul>
                     {getImages().map((image) => (
                       <li key={image}>
-                        <button
-                          type="button"
-                          className="adminReport-EvidenceBtn"
-                          onClick={() => handleImageClick(image)}
-                        >
-                          <img
-                            src={`${API_URL}/api/admin/report-image/${image}`}
-                            alt="preuve jointe"
-                          />
-                        </button>
+                        <EvidenceItem
+                          file={image}
+                          onOpenImage={handleImageClick}
+                        />
                       </li>
                     ))}
                   </ul>
