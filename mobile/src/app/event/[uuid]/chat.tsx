@@ -1,9 +1,17 @@
+import {
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from "expo-audio";
 import { Image } from "expo-image";
 import {
   Camera,
   ImagePlus,
   type LucideIcon,
+  Mic,
   SendHorizontal,
+  Trash2,
   X,
 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -33,6 +41,14 @@ import { buildChatItems } from "@/lib/chat";
 import { CameraPermissionError, photoFile, pickPhoto } from "@/lib/photos";
 import { getSocket } from "@/lib/socket";
 import {
+  deleteVoiceFile,
+  formatVoiceDuration,
+  MAX_VOICE_MS,
+  MIN_VOICE_MS,
+  VOICE_RECORDING,
+  voiceFile,
+} from "@/lib/voice";
+import {
   MESSAGE_MAX_LENGTH,
   type Message,
   type Reaction,
@@ -57,6 +73,15 @@ export default function ChatScreen() {
   // Image jointe au prochain message (une seule, comme sur le site).
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+  // Message vocal : un appui sur le micro lance l'enregistrement, la
+  // barre qui remplace la saisie permet de l'annuler ou de l'envoyer.
+  const recorder = useAudioRecorder(VOICE_RECORDING);
+  const recorderState = useAudioRecorderState(recorder, 250);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isStartingRecord, setIsStartingRecord] = useState(false);
+  // Évite de traiter deux fois le même vocal (appui sur « envoyer » au
+  // moment où la limite de durée l'envoie déjà).
+  const isRecordingRef = useRef(false);
 
   // Vrai si des messages sont arrivés pendant que l'app était en
   // arrière-plan : on les marquera comme lus au retour.
@@ -188,6 +213,8 @@ export default function ChatScreen() {
   const text = draft.trim();
   const canSend = (text.length > 0 || photoUri !== null) && !isSending;
   const canAttach = messages !== null && !isSending && !isPicking;
+  // Sans texte ni photo, le bouton d'envoi devient le micro.
+  const showMic = text.length === 0 && photoUri === null;
 
   const attachPhoto = async (source: "camera" | "library") => {
     setIsPicking(true);
@@ -235,6 +262,100 @@ export default function ChatScreen() {
       setIsSending(false);
     }
   };
+
+  const startRecording = async () => {
+    if (!canAttach || isStartingRecord) return;
+    setIsStartingRecord(true);
+    setSendError("");
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        setSendError(
+          "WeGather n'a pas accès au micro. Autorise-le dans les réglages du téléphone.",
+        );
+        return;
+      }
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+      });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      isRecordingRef.current = true;
+      setIsRecording(true);
+    } catch {
+      setSendError("Impossible de démarrer l'enregistrement.");
+    } finally {
+      setIsStartingRecord(false);
+    }
+  };
+
+  // Arrête l'enregistrement et renvoie le fichier avec sa durée, ou null
+  // s'il est déjà arrêté.
+  const stopRecording = async () => {
+    if (!isRecordingRef.current) return null;
+    isRecordingRef.current = false;
+    const duration = recorder.getStatus().durationMillis;
+    setIsRecording(false);
+    try {
+      await recorder.stop();
+    } catch {}
+    await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    return { uri: recorder.uri, duration: Math.round(duration) };
+  };
+
+  const cancelRecording = async () => {
+    const recording = await stopRecording();
+    deleteVoiceFile(recording?.uri ?? null);
+  };
+
+  const sendRecording = async () => {
+    const recording = await stopRecording();
+    if (!recording) return;
+    const { uri, duration } = recording;
+    if (!uri) {
+      setSendError("L'enregistrement a échoué, réessaie.");
+      return;
+    }
+    if (duration < MIN_VOICE_MS) {
+      deleteVoiceFile(uri);
+      setSendError(
+        "Message vocal trop court : appuie sur le micro pour parler.",
+      );
+      return;
+    }
+
+    setIsSending(true);
+    setSendError("");
+    try {
+      const body = new FormData();
+      body.append("audio", voiceFile(uri));
+      body.append("audioDuration", String(Math.min(duration, MAX_VOICE_MS)));
+      const message = await api<Message>(`/api/messages/${uuid}`, {
+        method: "POST",
+        body,
+      });
+      setMessages((current) => current && addMessage(current, message));
+      deleteVoiceFile(uri);
+    } catch (error) {
+      setSendError(
+        error instanceof ApiError
+          ? error.message
+          : "Le message vocal n'a pas pu être envoyé.",
+      );
+      deleteVoiceFile(uri);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  // Au bout de 5 minutes, le vocal part tout seul.
+  const elapsed = isRecording ? recorderState.durationMillis : 0;
+  const sendRecordingRef = useRef(sendRecording);
+  sendRecordingRef.current = sendRecording;
+  useEffect(() => {
+    if (isRecording && elapsed >= MAX_VOICE_MS) sendRecordingRef.current();
+  }, [isRecording, elapsed]);
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
@@ -318,50 +439,107 @@ export default function ChatScreen() {
               </Pressable>
             </View>
           )}
-          <View style={styles.composerRow}>
-            <AttachButton
-              Icon={Camera}
-              label="Prendre une photo"
-              disabled={!canAttach}
-              onPress={() => attachPhoto("camera")}
-            />
-            <AttachButton
-              Icon={ImagePlus}
-              label="Joindre une image de la galerie"
-              disabled={!canAttach}
-              onPress={() => attachPhoto("library")}
-            />
-            <TextInput
-              style={styles.input}
-              value={draft}
-              onChangeText={(value) => {
-                setDraft(value);
-                if (sendError) setSendError("");
-              }}
-              placeholder="Écrire un message…"
-              placeholderTextColor={colors.textMuted}
-              multiline
-              maxLength={MESSAGE_MAX_LENGTH}
-              editable={messages !== null}
-            />
-            <Pressable
-              onPress={send}
-              disabled={!canSend}
-              style={({ pressed }) => [
-                styles.sendButton,
-                !canSend && styles.sendButtonDisabled,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Envoyer le message"
-            >
-              {isSending ? (
-                <ActivityIndicator color={colors.neutral} size="small" />
-              ) : (
+          {isRecording ? (
+            <View style={styles.composerRow}>
+              <Pressable
+                onPress={cancelRecording}
+                hitSlop={4}
+                style={({ pressed }) => [
+                  styles.attachButton,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Annuler le message vocal"
+              >
+                <Trash2 size={22} color={colors.negative} />
+              </Pressable>
+              <View style={styles.recording} accessibilityLiveRegion="polite">
+                <View style={styles.recordingDot} />
+                <Text style={styles.recordingText}>
+                  {formatVoiceDuration(elapsed)}
+                </Text>
+                <Text style={styles.recordingHint} numberOfLines={1}>
+                  Enregistrement… (5:00 max)
+                </Text>
+              </View>
+              <Pressable
+                onPress={sendRecording}
+                style={({ pressed }) => [
+                  styles.sendButton,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Envoyer le message vocal"
+              >
                 <SendHorizontal size={20} color={colors.neutral} />
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.composerRow}>
+              <AttachButton
+                Icon={Camera}
+                label="Prendre une photo"
+                disabled={!canAttach}
+                onPress={() => attachPhoto("camera")}
+              />
+              <AttachButton
+                Icon={ImagePlus}
+                label="Joindre une image de la galerie"
+                disabled={!canAttach}
+                onPress={() => attachPhoto("library")}
+              />
+              <TextInput
+                style={styles.input}
+                value={draft}
+                onChangeText={(value) => {
+                  setDraft(value);
+                  if (sendError) setSendError("");
+                }}
+                placeholder="Écrire un message…"
+                placeholderTextColor={colors.textMuted}
+                multiline
+                maxLength={MESSAGE_MAX_LENGTH}
+                editable={messages !== null}
+              />
+              {showMic ? (
+                <Pressable
+                  onPress={startRecording}
+                  disabled={!canAttach || isStartingRecord}
+                  style={({ pressed }) => [
+                    styles.sendButton,
+                    !canAttach && styles.sendButtonDisabled,
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Enregistrer un message vocal"
+                >
+                  {isSending || isStartingRecord ? (
+                    <ActivityIndicator color={colors.neutral} size="small" />
+                  ) : (
+                    <Mic size={20} color={colors.neutral} />
+                  )}
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={send}
+                  disabled={!canSend}
+                  style={({ pressed }) => [
+                    styles.sendButton,
+                    !canSend && styles.sendButtonDisabled,
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Envoyer le message"
+                >
+                  {isSending ? (
+                    <ActivityIndicator color={colors.neutral} size="small" />
+                  ) : (
+                    <SendHorizontal size={20} color={colors.neutral} />
+                  )}
+                </Pressable>
               )}
-            </Pressable>
-          </View>
+            </View>
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -497,6 +675,35 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 11,
     backgroundColor: "rgba(0, 0, 0, 0.55)",
+  },
+  recording: {
+    flex: 1,
+    minHeight: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: 14,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.neutral,
+  },
+  recordingDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.negative,
+  },
+  recordingText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 15,
+    color: colors.text,
+  },
+  recordingHint: {
+    flex: 1,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    color: colors.textMuted,
   },
   sendButton: {
     width: 42,

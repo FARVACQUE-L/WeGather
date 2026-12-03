@@ -52,6 +52,13 @@
           "savePhotosPermission": "WeGather enregistre les photos de vos événements dans votre photothèque.",
           "granularPermissions": []
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "WeGather utilise le micro pour enregistrer des messages vocaux dans la messagerie de vos événements.",
+          "enableBackgroundPlayback": false
+        }
       ]
     ],
     "experiments": {

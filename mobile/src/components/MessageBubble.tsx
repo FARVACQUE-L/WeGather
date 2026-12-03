@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { formatHour } from "@/lib/chat";
 import { imageUrl } from "@/lib/imageUrl";
+import { formatVoiceDuration } from "@/lib/voice";
 import type { Message } from "@/types/message";
 
 type Props = {
@@ -85,7 +86,8 @@ export function MessageBubble({
                   style={[styles.replyText, isMine && styles.textMine]}
                   numberOfLines={1}
                 >
-                  {message.reply_text || "Photo"}
+                  {message.reply_text ||
+                    (message.reply_audio ? "Message vocal" : "Photo")}
                 </Text>
               </View>
               {replyImage && (
@@ -105,6 +107,13 @@ export function MessageBubble({
               contentFit="cover"
               transition={200}
             />
+          )}
+
+          {message.message_audio && (
+            <Text style={[styles.text, isMine && styles.textMine]}>
+              🎤 Message vocal ·{" "}
+              {formatVoiceDuration(message.message_audio_duration ?? 0)}
+            </Text>
           )}
 
           {message.message_text !== "" && (
