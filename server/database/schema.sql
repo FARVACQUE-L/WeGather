@@ -213,6 +213,10 @@ CREATE TABLE `message` (
   -- Image jointe (chemin sous /uploads), NULL sans image. Un message avec
   -- image peut avoir un texte vide.
   `message_image` VARCHAR(255) NULL DEFAULT NULL,
+  -- Message vocal (chemin sous /uploads, AAC .m4a) et sa durée en
+  -- millisecondes, NULL sans vocal. Un vocal s'envoie sans texte ni image.
+  `message_audio` VARCHAR(255) NULL DEFAULT NULL,
+  `message_audio_duration` INT UNSIGNED NULL DEFAULT NULL,
   -- Aperçu du premier lien du message (balises Open Graph du site), NULL
   -- sans lien ou si le site n'en fournit pas.
   `message_link_url` VARCHAR(2048) NULL DEFAULT NULL,
