@@ -130,7 +130,11 @@ export default function EventsScreen() {
                   <Pressable
                     key={value}
                     onPress={() => setFilter(value)}
-                    style={[styles.filter, active && styles.filterActive]}
+                    style={[
+                      styles.filter,
+                      styles.shadow,
+                      active && styles.filterActive,
+                    ]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                   >
@@ -148,7 +152,11 @@ export default function EventsScreen() {
             </View>
             <Pressable
               onPress={() => setIsAddOpen(true)}
-              style={({ pressed }) => [styles.add, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.add,
+                styles.shadow,
+                pressed && styles.pressed,
+              ]}
               accessibilityRole="button"
             >
               {/* Même dégradé et même libellé que le bouton du site. */}
@@ -238,11 +246,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 20,
     backgroundColor: colors.neutral,
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 3,
-    shadowOffset: { width: 1, height: 1 },
   },
   filterActive: {
     backgroundColor: colors.accentDark,
@@ -255,14 +258,23 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: colors.neutral,
   },
+  // Légère ombre sous les filtres et le bouton, comme sur le site
+  // (box-shadow: 1px 1px 5px). boxShadow s'affiche sur Android et iOS,
+  // alors qu'elevation reste presque invisible sur un fond clair.
+  shadow: {
+    boxShadow: "1px 2px 5px rgba(0, 0, 0, 0.3)",
+  },
+  // Pas d'overflow: "hidden" ici : il couperait l'ombre. Le dégradé est
+  // arrondi lui-même.
   add: {
     alignSelf: "stretch",
     height: 44,
-    overflow: "hidden",
     borderRadius: 999,
+    backgroundColor: colors.accentDark,
   },
   addGradient: {
     flex: 1,
+    borderRadius: 999,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
