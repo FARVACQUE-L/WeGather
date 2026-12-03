@@ -222,6 +222,14 @@ export default function ChatScreen() {
               <ActivityIndicator color={colors.accentDark} />
             )}
           </View>
+        ) : items.length === 0 ? (
+          // Hors de la liste : une liste inversée retourne aussi son
+          // ListEmptyComponent (à l'envers et en miroir sur Android).
+          <View style={styles.centered}>
+            <Text style={styles.stateText}>
+              Aucun message pour le moment. Lancez la conversation !
+            </Text>
+          </View>
         ) : (
           <FlatList
             inverted
@@ -229,11 +237,6 @@ export default function ChatScreen() {
             keyExtractor={(item) => item.key}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={
-              <Text style={[styles.stateText, styles.emptyText]}>
-                Aucun message pour le moment. Lancez la conversation !
-              </Text>
-            }
             renderItem={({ item }) =>
               item.type === "day" ? (
                 <Text style={styles.day}>{item.label}</Text>
@@ -317,10 +320,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.text,
     textAlign: "center",
-  },
-  emptyText: {
-    marginVertical: spacing.xl,
-    transform: [{ scaleY: -1 }],
   },
   link: {
     fontFamily: fonts.semiBold,
