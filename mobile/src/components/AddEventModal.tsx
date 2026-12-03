@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import {
   ChevronRight,
   KeyRound,
@@ -16,7 +17,13 @@ import {
   View,
 } from "react-native";
 
-import { colors, fonts, spacing } from "@/constants/theme";
+import {
+  buttonGradient,
+  buttonShadow,
+  colors,
+  fonts,
+  spacing,
+} from "@/constants/theme";
 
 // Même format que le serveur : 6 lettres ou chiffres.
 const CODE_LENGTH = 6;
@@ -152,6 +159,7 @@ export function AddEventModal({
                       styles.button,
                       styles.flexButton,
                       styles.cancel,
+                      buttonShadow,
                       pressed && styles.pressed,
                     ]}
                     accessibilityRole="button"
@@ -164,18 +172,25 @@ export function AddEventModal({
                     style={({ pressed }) => [
                       styles.button,
                       styles.flexButton,
-                      styles.submit,
+                      buttonShadow,
                       !isComplete && styles.disabled,
                       pressed && styles.pressed,
                     ]}
                     accessibilityRole="button"
                     accessibilityState={{ disabled: !isComplete || isSaving }}
                   >
-                    {isSaving ? (
-                      <ActivityIndicator color={colors.neutral} />
-                    ) : (
-                      <Text style={styles.submitText}>Rejoindre</Text>
-                    )}
+                    <LinearGradient
+                      colors={buttonGradient}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.gradient}
+                    >
+                      {isSaving ? (
+                        <ActivityIndicator color={colors.neutral} />
+                      ) : (
+                        <Text style={styles.submitText}>Rejoindre</Text>
+                      )}
+                    </LinearGradient>
                   </Pressable>
                 </View>
               </>
@@ -320,8 +335,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.title,
   },
-  submit: {
-    backgroundColor: colors.accentDark,
+  gradient: {
+    alignSelf: "stretch",
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 999,
   },
   disabled: {
     opacity: 0.5,

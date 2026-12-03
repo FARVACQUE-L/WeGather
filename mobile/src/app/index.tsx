@@ -16,7 +16,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AddEventModal } from "@/components/AddEventModal";
 import { AppHeader } from "@/components/AppHeader";
 import { EventCard } from "@/components/EventCard";
-import { colors, fonts, spacing } from "@/constants/theme";
+import {
+  buttonGradient,
+  buttonShadow,
+  colors,
+  fonts,
+  spacing,
+} from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, api } from "@/lib/api";
 import { parseDay, startOfToday } from "@/lib/dates";
@@ -132,7 +138,7 @@ export default function EventsScreen() {
                     onPress={() => setFilter(value)}
                     style={[
                       styles.filter,
-                      styles.shadow,
+                      buttonShadow,
                       active && styles.filterActive,
                     ]}
                     accessibilityRole="button"
@@ -154,14 +160,14 @@ export default function EventsScreen() {
               onPress={() => setIsAddOpen(true)}
               style={({ pressed }) => [
                 styles.add,
-                styles.shadow,
+                buttonShadow,
                 pressed && styles.pressed,
               ]}
               accessibilityRole="button"
             >
               {/* Même dégradé et même libellé que le bouton du site. */}
               <LinearGradient
-                colors={["#ff7e5f", "#a53b22"]}
+                colors={buttonGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.addGradient}
@@ -257,12 +263,6 @@ const styles = StyleSheet.create({
   },
   filterTextActive: {
     color: colors.neutral,
-  },
-  // Légère ombre sous les filtres et le bouton, comme sur le site
-  // (box-shadow: 1px 1px 5px). boxShadow s'affiche sur Android et iOS,
-  // alors qu'elevation reste presque invisible sur un fond clair.
-  shadow: {
-    boxShadow: "1px 2px 5px rgba(0, 0, 0, 0.3)",
   },
   // Pas d'overflow: "hidden" ici : il couperait l'ombre. Le dégradé est
   // arrondi lui-même.

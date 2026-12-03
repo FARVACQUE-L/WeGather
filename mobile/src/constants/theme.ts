@@ -12,6 +12,17 @@ export const colors = {
   negative: "#e11d48",
 } as const;
 
+// Dégradé des boutons principaux du site (--button-color).
+export const buttonGradient = ["#ff7e5f", "#a53b22"] as const;
+
+// Légère ombre sous les boutons, comme sur le site (box-shadow: 1px 1px
+// 5px). boxShadow s'affiche sur Android et iOS, alors qu'elevation reste
+// presque invisible sur un fond clair. Un overflow: "hidden" sur le
+// bouton la couperait.
+export const buttonShadow = {
+  boxShadow: "1px 2px 5px rgba(0, 0, 0, 0.3)",
+} as const;
+
 export const fonts = {
   regular: "BeVietnamPro_400Regular",
   semiBold: "BeVietnamPro_600SemiBold",
