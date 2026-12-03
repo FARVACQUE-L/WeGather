@@ -2,10 +2,10 @@ import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { VoicePlayer } from "@/components/VoicePlayer";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { formatHour } from "@/lib/chat";
 import { imageUrl } from "@/lib/imageUrl";
-import { formatVoiceDuration } from "@/lib/voice";
 import type { Message } from "@/types/message";
 
 type Props = {
@@ -110,10 +110,11 @@ export function MessageBubble({
           )}
 
           {message.message_audio && (
-            <Text style={[styles.text, isMine && styles.textMine]}>
-              🎤 Message vocal ·{" "}
-              {formatVoiceDuration(message.message_audio_duration ?? 0)}
-            </Text>
+            <VoicePlayer
+              path={message.message_audio}
+              durationMillis={message.message_audio_duration}
+              isMine={isMine}
+            />
           )}
 
           {message.message_text !== "" && (

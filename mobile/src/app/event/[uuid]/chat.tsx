@@ -33,6 +33,7 @@ import {
 
 import { MessageBubble } from "@/components/MessageBubble";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { pauseActiveVoice } from "@/components/VoicePlayer";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useEvent } from "@/context/EventContext";
@@ -275,6 +276,8 @@ export default function ChatScreen() {
         );
         return;
       }
+      // Sinon le vocal en cours de lecture serait enregistré aussi.
+      pauseActiveVoice();
       await setAudioModeAsync({
         allowsRecording: true,
         playsInSilentMode: true,
