@@ -4,7 +4,6 @@ import {
   Crown,
   type LucideIcon,
   MapPin,
-  Share2,
   UserCheck,
   UserX,
 } from "lucide-react-native";
@@ -15,13 +14,13 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { InviteCard } from "@/components/InviteCard";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
@@ -118,12 +117,6 @@ export default function GroupScreen() {
     setIsRefreshing(false);
   };
 
-  const shareCode = () => {
-    Share.share({
-      message: `Rejoins « ${event.event_name} » sur WeGather avec le code ${event.event_link_key}`,
-    });
-  };
-
   return (
     <SafeAreaView
       style={styles.container}
@@ -160,26 +153,7 @@ export default function GroupScreen() {
           )}
         </View>
 
-        <View style={[styles.card, styles.codeCard]}>
-          <View>
-            <Text style={styles.codeLabel}>Code de l'événement</Text>
-            <Text style={styles.codeValue} selectable>
-              {event.event_link_key}
-            </Text>
-          </View>
-          <Pressable
-            onPress={shareCode}
-            style={({ pressed }) => [
-              styles.shareButton,
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Partager le code de l'événement"
-          >
-            <Share2 size={18} color={colors.neutral} />
-            <Text style={styles.shareText}>Inviter</Text>
-          </Pressable>
-        </View>
+        <InviteCard eventName={event.event_name} code={event.event_link_key} />
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>
@@ -364,36 +338,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     color: colors.textMuted,
-  },
-  codeCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  codeLabel: {
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  codeValue: {
-    fontFamily: fonts.bold,
-    fontSize: 22,
-    letterSpacing: 3,
-    color: colors.title,
-  },
-  shareButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs + 2,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.md,
-    borderRadius: 20,
-    backgroundColor: colors.accentDark,
-  },
-  shareText: {
-    fontFamily: fonts.semiBold,
-    fontSize: 14,
-    color: colors.neutral,
   },
   pressed: {
     opacity: 0.7,

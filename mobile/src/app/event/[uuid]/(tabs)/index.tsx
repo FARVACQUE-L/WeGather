@@ -27,6 +27,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BackButton } from "@/components/BackButton";
+import { InviteCard } from "@/components/InviteCard";
 import { TodoList } from "@/components/TodoList";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
@@ -184,6 +185,11 @@ export default function DashboardScreen() {
               <Text style={styles.description}>{event.event_description}</Text>
             )}
           </View>
+
+          <InviteCard
+            eventName={event.event_name}
+            code={event.event_link_key}
+          />
 
           {hasError && (
             <Text style={styles.error}>
