@@ -169,6 +169,23 @@
                   display: block;
                 }
               }
+
+              .adminReport-EvidenceFile {
+                width: 120px;
+                height: 90px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                border-radius: 12px;
+                border: 1px solid var(--input-color);
+                background: var(--bg-composant-dash);
+                color: var(--font-title);
+                font-size: 0.75rem;
+                text-align: center;
+                text-decoration: none;
+              }
             }
           }
         }
