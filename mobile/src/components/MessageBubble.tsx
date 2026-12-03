@@ -14,6 +14,10 @@ type Props = {
   isFirstOfGroup: boolean;
   isLastOfGroup: boolean;
   currentUserId: number | undefined;
+  // Appui long sur la bulle : ouvre le menu du message.
+  onLongPress: () => void;
+  // Appui sur une réaction affichée : l'ajoute ou la retire.
+  onToggleReaction: (emoji: string) => void;
 };
 
 const AVATAR_SIZE = 30;
@@ -24,6 +28,8 @@ export function MessageBubble({
   isFirstOfGroup,
   isLastOfGroup,
   currentUserId,
+  onLongPress,
+  onToggleReaction,
 }: Props) {
   const image = imageUrl(message.message_image);
   const avatar = imageUrl(message.user_profile_picture);
@@ -61,13 +67,17 @@ export function MessageBubble({
         ))}
 
       <View style={[styles.column, isMine && styles.columnMine]}>
-        <View
-          style={[
+        <Pressable
+          onLongPress={onLongPress}
+          delayLongPress={300}
+          style={({ pressed }) => [
             styles.bubble,
             isMine ? styles.bubbleMine : styles.bubbleOther,
             isLastOfGroup &&
               (isMine ? styles.bubbleMineTail : styles.bubbleOtherTail),
+            pressed && styles.bubblePressed,
           ]}
+          accessibilityHint="Appui long pour réagir, répondre ou gérer le message"
         >
           {!isMine && isFirstOfGroup && (
             <Text style={styles.author}>{message.user_username}</Text>
@@ -161,7 +171,7 @@ export function MessageBubble({
             {message.message_edited_at && "modifié · "}
             {formatHour(message.message_date)}
           </Text>
-        </View>
+        </Pressable>
 
         {message.reactions.length > 0 && (
           <View style={[styles.reactions, isMine && styles.reactionsMine]}>
@@ -170,12 +180,18 @@ export function MessageBubble({
                 (user) => user.user_id === currentUserId,
               );
               return (
-                <View
+                <Pressable
                   key={reaction.emoji}
+                  onPress={() => onToggleReaction(reaction.emoji)}
+                  onLongPress={onLongPress}
+                  hitSlop={4}
                   style={[
                     styles.reactionChip,
                     isMine && styles.reactionChipMine,
                   ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${reaction.emoji} ${reaction.users.length}`}
+                  accessibilityState={{ selected: reactedByMe }}
                 >
                   <Text style={styles.reactionEmoji}>{reaction.emoji}</Text>
                   <Text
@@ -187,7 +203,7 @@ export function MessageBubble({
                   >
                     {reaction.users.length}
                   </Text>
-                </View>
+                </Pressable>
               );
             })}
           </View>
@@ -247,6 +263,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  bubblePressed: {
+    opacity: 0.85,
   },
   bubbleMine: {
     backgroundColor: colors.accent,
