@@ -43,7 +43,9 @@ const readType = (file: File) => {
   return EXTENSION_TYPES[readExtension(file.name)] ?? null;
 };
 
-export const uploadDocument = async (reservationId: number, file: File) => {
+// Vérifie le fichier choisi et le prépare pour un FormData. Le fetch
+// d'Expo lit le contenu par bytes() (voir lib/photos.ts).
+export const documentPart = (file: File) => {
   if (file.size > MAX_DOCUMENT_SIZE) {
     throw new ApiError(400, `${file.name} dépasse 8 Mo.`);
   }
@@ -52,13 +54,16 @@ export const uploadDocument = async (reservationId: number, file: File) => {
     throw new ApiError(400, "Ajoutez un fichier PDF ou une image.");
   }
 
-  // Le fetch d'Expo lit le contenu par bytes() (voir lib/photos.ts).
-  const body = new FormData();
-  body.append("document", {
+  return {
     name: file.name,
     type,
     bytes: () => file.bytes(),
-  } as unknown as Blob);
+  } as unknown as Blob;
+};
+
+export const uploadDocument = async (reservationId: number, file: File) => {
+  const body = new FormData();
+  body.append("document", documentPart(file));
 
   return api<ReservationDocument>(
     `/api/reservations/${reservationId}/documents`,

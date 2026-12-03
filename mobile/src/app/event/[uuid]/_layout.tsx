@@ -66,6 +66,7 @@ function EventNavigator() {
       <Stack.Screen name="galerie" />
       <Stack.Screen name="groupe" />
       <Stack.Screen name="modifier" />
+      <Stack.Screen name="signaler" />
     </Stack>
   );
 }

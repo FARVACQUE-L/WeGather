@@ -1,6 +1,7 @@
 import { type Href, router } from "expo-router";
 import {
   ChevronRight,
+  Flag,
   Images,
   LogOut,
   type LucideIcon,
@@ -99,6 +100,12 @@ export default function PlusScreen() {
       href: { pathname: "/event/[uuid]/groupe", params: { uuid } },
     },
   ];
+  entries.push({
+    Icon: Flag,
+    title: "Signaler un problème",
+    subtitle: "Un événement, un membre ou un bug",
+    href: { pathname: "/event/[uuid]/signaler", params: { uuid } },
+  });
   if (isHost) {
     entries.push({
       Icon: Pencil,
