@@ -1,4 +1,11 @@
-import { SendHorizontal } from "lucide-react-native";
+import { Image } from "expo-image";
+import {
+  Camera,
+  ImagePlus,
+  type LucideIcon,
+  SendHorizontal,
+  X,
+} from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -23,6 +30,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useEvent } from "@/context/EventContext";
 import { ApiError, api } from "@/lib/api";
 import { buildChatItems } from "@/lib/chat";
+import { CameraPermissionError, photoFile, pickPhoto } from "@/lib/photos";
 import { getSocket } from "@/lib/socket";
 import {
   MESSAGE_MAX_LENGTH,
@@ -46,6 +54,9 @@ export default function ChatScreen() {
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  // Image jointe au prochain message (une seule, comme sur le site).
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [isPicking, setIsPicking] = useState(false);
 
   // Vrai si des messages sont arrivés pendant que l'app était en
   // arrière-plan : on les marquera comme lus au retour.
@@ -175,7 +186,25 @@ export default function ChatScreen() {
   );
 
   const text = draft.trim();
-  const canSend = text.length > 0 && !isSending;
+  const canSend = (text.length > 0 || photoUri !== null) && !isSending;
+  const canAttach = messages !== null && !isSending && !isPicking;
+
+  const attachPhoto = async (source: "camera" | "library") => {
+    setIsPicking(true);
+    setSendError("");
+    try {
+      const uri = await pickPhoto({ crop: false, source });
+      if (uri) setPhotoUri(uri);
+    } catch (error) {
+      setSendError(
+        error instanceof CameraPermissionError
+          ? error.message
+          : "Impossible de préparer cette photo.",
+      );
+    } finally {
+      setIsPicking(false);
+    }
+  };
 
   const send = async () => {
     if (!canSend) return;
@@ -183,12 +212,19 @@ export default function ChatScreen() {
     setIsSending(true);
     setSendError("");
     try {
+      let body: FormData | { messagesUser: string } = { messagesUser: text };
+      if (photoUri) {
+        body = new FormData();
+        body.append("messagesUser", text);
+        body.append("image", photoFile(photoUri, "message.jpg"));
+      }
       const message = await api<Message>(`/api/messages/${uuid}`, {
         method: "POST",
-        body: { messagesUser: text },
+        body,
       });
       setMessages((current) => current && addMessage(current, message));
       setDraft("");
+      setPhotoUri(null);
     } catch (error) {
       setSendError(
         error instanceof ApiError
@@ -262,7 +298,39 @@ export default function ChatScreen() {
           {sendError !== "" && (
             <Text style={styles.sendError}>{sendError}</Text>
           )}
+          {photoUri && (
+            <View style={styles.preview}>
+              <Image
+                source={photoUri}
+                style={styles.previewImage}
+                contentFit="cover"
+                accessibilityLabel="Photo à envoyer"
+              />
+              <Pressable
+                onPress={() => setPhotoUri(null)}
+                disabled={isSending}
+                hitSlop={8}
+                style={styles.previewRemove}
+                accessibilityRole="button"
+                accessibilityLabel="Retirer la photo"
+              >
+                <X size={14} color={colors.neutral} />
+              </Pressable>
+            </View>
+          )}
           <View style={styles.composerRow}>
+            <AttachButton
+              Icon={Camera}
+              label="Prendre une photo"
+              disabled={!canAttach}
+              onPress={() => attachPhoto("camera")}
+            />
+            <AttachButton
+              Icon={ImagePlus}
+              label="Joindre une image de la galerie"
+              disabled={!canAttach}
+              onPress={() => attachPhoto("library")}
+            />
             <TextInput
               style={styles.input}
               value={draft}
@@ -297,6 +365,35 @@ export default function ChatScreen() {
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+function AttachButton({
+  Icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  Icon: LucideIcon;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      style={({ pressed }) => [
+        styles.attachButton,
+        (pressed || disabled) && styles.pressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+    >
+      <Icon size={22} color={colors.title} />
+    </Pressable>
   );
 }
 
@@ -370,6 +467,36 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 15,
     color: colors.text,
+  },
+  attachButton: {
+    width: 34,
+    height: 42,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  preview: {
+    alignSelf: "flex-start",
+    width: 84,
+    height: 84,
+    overflow: "hidden",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  previewImage: {
+    width: "100%",
+    height: "100%",
+  },
+  previewRemove: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
   },
   sendButton: {
     width: 42,
