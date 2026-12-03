@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { KeyRound, Plus } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
@@ -156,10 +157,18 @@ export default function EventsScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Créer un événement"
               >
-                <Plus size={18} color={colors.neutral} />
-                <Text style={[styles.actionText, styles.createText]}>
-                  Créer
-                </Text>
+                {/* Même dégradé que les boutons du site. */}
+                <LinearGradient
+                  colors={["#ff7e5f", "#a53b22"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.createGradient}
+                >
+                  <Plus size={18} color={colors.neutral} />
+                  <Text style={[styles.actionText, styles.createText]}>
+                    Créer
+                  </Text>
+                </LinearGradient>
               </Pressable>
               <Pressable
                 onPress={() => setIsJoinOpen(true)}
@@ -279,8 +288,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.neutral,
   },
   createAction: {
-    borderColor: colors.accentDark,
-    backgroundColor: colors.accentDark,
+    overflow: "hidden",
+    borderWidth: 0,
+  },
+  createGradient: {
+    ...StyleSheet.absoluteFill,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
   },
   actionText: {
     fontFamily: fonts.semiBold,
