@@ -42,7 +42,7 @@
         {
           "photosPermission": "WeGather accède à vos photos pour illustrer vos réservations et la galerie de vos événements.",
           "cameraPermission": "WeGather utilise l'appareil photo pour envoyer des photos dans la messagerie de vos événements.",
-          "microphonePermission": false
+          "microphonePermission": "WeGather utilise le micro pour enregistrer des messages vocaux dans la messagerie de vos événements."
         }
       ],
       [
