@@ -239,7 +239,7 @@ export default function BudgetScreen() {
           colors={["#ff8a65", "#b2553d"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={styles.balanceBox}
+          style={[styles.balanceBox, buttonShadow]}
         >
           <Text style={styles.balanceLabel}>
             {myBalance > 0
@@ -264,6 +264,7 @@ export default function BudgetScreen() {
             onPress={() => setShowSettlements(true)}
             style={({ pressed }) => [
               styles.settleButton,
+              buttonShadow,
               pressed && styles.settleButtonPressed,
             ]}
             accessibilityRole="button"
@@ -274,7 +275,7 @@ export default function BudgetScreen() {
         </LinearGradient>
 
         <View style={styles.totals}>
-          <View style={styles.total}>
+          <View style={[styles.total, buttonShadow]}>
             <View style={styles.totalLabel}>
               <ArrowDown size={16} color={colors.positive} />
               <Text style={styles.totalLabelText}>Dépenses globales</Text>
@@ -287,7 +288,7 @@ export default function BudgetScreen() {
               {formatPrice(total)}
             </Text>
           </View>
-          <View style={styles.total}>
+          <View style={[styles.total, buttonShadow]}>
             <View style={styles.totalLabel}>
               <ArrowUp size={16} color={colors.negative} />
               <Text style={styles.totalLabelText}>Mes dépenses</Text>
@@ -302,7 +303,7 @@ export default function BudgetScreen() {
           </View>
         </View>
 
-        <View style={styles.card}>
+        <View style={[styles.card, buttonShadow]}>
           <View style={styles.cardTitleRow}>
             <ReceiptEuro size={18} color={colors.title} />
             <Text style={styles.cardTitle}>Dépenses</Text>
@@ -367,7 +368,7 @@ export default function BudgetScreen() {
           )}
         </View>
 
-        <View style={styles.card}>
+        <View style={[styles.card, buttonShadow]}>
           <View style={styles.cardTitleRow}>
             <Scale size={18} color={colors.title} />
             <Text style={styles.cardTitle}>Équilibres</Text>
