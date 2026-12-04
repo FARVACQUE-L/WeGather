@@ -6,7 +6,6 @@ import {
   Book,
   CalendarClock,
   CalendarDays,
-  Hand,
   Images,
   type LucideIcon,
   PiggyBank,
@@ -29,6 +28,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BackButton } from "@/components/BackButton";
 import { InviteCard } from "@/components/InviteCard";
 import { TodoList } from "@/components/TodoList";
+import { WavingHand } from "@/components/WavingHand";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useEvent } from "@/context/EventContext";
@@ -179,7 +179,7 @@ export default function DashboardScreen() {
           <View style={styles.greeting}>
             <View style={styles.greetingRow}>
               <Text style={styles.greetingText}>Salut, {user.username}</Text>
-              <Hand size={22} color={colors.accent} />
+              <WavingHand size={22} color={colors.accent} />
             </View>
             {event.event_description !== "" && (
               <Text style={styles.description}>{event.event_description}</Text>
