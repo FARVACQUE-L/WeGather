@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
 import { ChevronDown, Plus } from "lucide-react-native";
 import { useCallback, useRef, useState } from "react";
@@ -16,7 +17,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ReservationCard } from "@/components/ReservationCard";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { colors, fonts, spacing } from "@/constants/theme";
+import {
+  buttonGradient,
+  buttonShadow,
+  colors,
+  fonts,
+  spacing,
+} from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useEvent } from "@/context/EventContext";
 import { ApiError, api } from "@/lib/api";
@@ -245,11 +252,22 @@ export default function ReservationsScreen() {
           onPress={addReservation}
           disabled={reservations === null}
           hitSlop={6}
-          style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.addButton,
+            buttonShadow,
+            pressed && styles.pressed,
+          ]}
           accessibilityRole="button"
           accessibilityLabel="Ajouter une réservation"
         >
-          <Plus size={22} color={colors.neutral} />
+          <LinearGradient
+            colors={buttonGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.addGradient}
+          >
+            <Plus size={22} color={colors.neutral} />
+          </LinearGradient>
         </Pressable>
       }
     />
@@ -443,33 +461,44 @@ function NextReservation({
   reservation: Reservation;
   onPress: () => void;
 }) {
-  const { Icon, color, cover } = readTypeInfo(reservation.reservation_type);
+  const { Icon, color } = readTypeInfo(reservation.reservation_type);
   const schedule = formatSchedule(reservation);
 
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.next, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.next,
+        buttonShadow,
+        pressed && styles.pressed,
+      ]}
       accessibilityRole="button"
       accessibilityHint="Affiche la carte de la réservation"
     >
-      <View style={[styles.nextIcon, { backgroundColor: cover[0] }]}>
-        <Icon size={24} color={color} />
-      </View>
-      <View style={styles.nextContent}>
-        <Text style={styles.nextLabel}>
-          Prochaine réservation ·{" "}
-          {formatCountdown(reservation.reservation_date_start)}
-        </Text>
-        <Text style={styles.nextName} numberOfLines={1}>
-          {reservation.reservation_name}
-        </Text>
-        <Text style={styles.nextDetails} numberOfLines={2}>
-          {formatDayHeader(reservation.reservation_date_start)}
-          {schedule && ` · ${schedule}`}
-          {` · ${reservation.reservation_location}`}
-        </Text>
-      </View>
+      <LinearGradient
+        colors={buttonGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.nextGradient}
+      >
+        <View style={styles.nextIcon}>
+          <Icon size={24} color={color} />
+        </View>
+        <View style={styles.nextContent}>
+          <Text style={styles.nextLabel}>
+            Prochaine réservation ·{" "}
+            {formatCountdown(reservation.reservation_date_start)}
+          </Text>
+          <Text style={styles.nextName} numberOfLines={1}>
+            {reservation.reservation_name}
+          </Text>
+          <Text style={styles.nextDetails} numberOfLines={2}>
+            {formatDayHeader(reservation.reservation_date_start)}
+            {schedule && ` · ${schedule}`}
+            {` · ${reservation.reservation_location}`}
+          </Text>
+        </View>
+      </LinearGradient>
     </Pressable>
   );
 }
@@ -550,15 +579,17 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: "center",
   },
+  // Pas d'overflow: "hidden" : il couperait l'ombre. Le dégradé est
+  // arrondi lui-même.
   next: {
+    borderRadius: 16,
+  },
+  nextGradient: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
     padding: spacing.md,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.neutral,
   },
   nextIcon: {
     width: 48,
@@ -566,6 +597,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 14,
+    backgroundColor: colors.neutral,
   },
   nextContent: {
     flex: 1,
@@ -574,17 +606,17 @@ const styles = StyleSheet.create({
   nextLabel: {
     fontFamily: fonts.semiBold,
     fontSize: 12,
-    color: colors.accent,
+    color: "rgba(255, 255, 255, 0.9)",
   },
   nextName: {
     fontFamily: fonts.bold,
     fontSize: 16,
-    color: colors.text,
+    color: colors.neutral,
   },
   nextDetails: {
     fontFamily: fonts.regular,
     fontSize: 12,
-    color: colors.textMuted,
+    color: "rgba(255, 255, 255, 0.85)",
   },
   filters: {
     gap: spacing.sm,
@@ -628,10 +660,13 @@ const styles = StyleSheet.create({
   addButton: {
     width: 38,
     height: 38,
+    borderRadius: 19,
+  },
+  addGradient: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 19,
-    backgroundColor: colors.accentDark,
   },
   pressed: {
     opacity: 0.7,
