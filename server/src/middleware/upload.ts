@@ -21,6 +21,9 @@ const IMAGE_MIME_TYPES = [
 
 const EVIDENCE_MIME_TYPES = [...IMAGE_MIME_TYPES, "application/pdf"];
 
+// Messages vocaux de l'application mobile : AAC dans un conteneur MP4 (.m4a).
+export const AUDIO_MIME_TYPES = ["audio/mp4"];
+
 const unsupportedFormat = (allowed: string[]) => {
   const error = new Error(
     `Format de fichier non supporté. Formats acceptés : ${allowed.join(", ")}`,
@@ -42,6 +45,24 @@ const upload = multer({
   fileFilter: (_req, file, callback) => {
     if (!IMAGE_MIME_TYPES.includes(file.mimetype)) {
       callback(unsupportedFormat(IMAGE_MIME_TYPES));
+      return;
+    }
+
+    callback(null, true);
+  },
+});
+
+// Pièce jointe d'un message : une image (champ « image ») ou un vocal
+// (champ « audio »).
+export const uploadMessageFiles = multer({
+  dest: DESTINATION,
+  limits,
+  fileFilter: (_req, file, callback) => {
+    const allowed =
+      file.fieldname === "audio" ? AUDIO_MIME_TYPES : IMAGE_MIME_TYPES;
+
+    if (!allowed.includes(file.mimetype)) {
+      callback(unsupportedFormat(allowed));
       return;
     }
 
@@ -86,6 +107,7 @@ const SIGNATURES: Record<string, { offset: number; bytes: number[] }[]> = {
     { offset: 8, bytes: [0x57, 0x45, 0x42, 0x50] },
   ],
   "image/avif": [{ offset: 4, bytes: [0x66, 0x74, 0x79, 0x70] }],
+  "audio/mp4": [{ offset: 4, bytes: [0x66, 0x74, 0x79, 0x70] }],
   "application/pdf": [{ offset: 0, bytes: [0x25, 0x50, 0x44, 0x46] }],
 };
 

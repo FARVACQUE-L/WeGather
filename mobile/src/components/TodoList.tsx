@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { Check, ListChecks, Pencil, Plus, Trash2 } from "lucide-react-native";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import {
@@ -10,7 +11,13 @@ import {
   View,
 } from "react-native";
 
-import { colors, fonts, spacing } from "@/constants/theme";
+import {
+  buttonGradient,
+  buttonShadow,
+  colors,
+  fonts,
+  spacing,
+} from "@/constants/theme";
 import { ApiError, api } from "@/lib/api";
 import { TODO_MAX_LENGTH, type Todo } from "@/types/dashboard";
 
@@ -139,17 +146,25 @@ export function TodoList({
           disabled={!canAdd}
           style={({ pressed }) => [
             styles.addButton,
+            buttonShadow,
             !canAdd && styles.disabled,
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"
           accessibilityLabel="Ajouter la tâche"
         >
-          {isAdding ? (
-            <ActivityIndicator color={colors.neutral} size="small" />
-          ) : (
-            <Plus size={20} color={colors.neutral} />
-          )}
+          <LinearGradient
+            colors={buttonGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.addGradient}
+          >
+            {isAdding ? (
+              <ActivityIndicator color={colors.neutral} size="small" />
+            ) : (
+              <Plus size={20} color={colors.neutral} />
+            )}
+          </LinearGradient>
         </Pressable>
       </View>
 
@@ -277,10 +292,13 @@ const styles = StyleSheet.create({
   addButton: {
     width: 42,
     height: 42,
+    borderRadius: 21,
+  },
+  addGradient: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 21,
-    backgroundColor: colors.accentDark,
   },
   disabled: {
     opacity: 0.4,

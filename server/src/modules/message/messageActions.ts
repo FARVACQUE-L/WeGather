@@ -11,18 +11,24 @@ import eventRepository from "../event/eventRepository";
 import eventUserJoiningRepository from "../event_user_joining/eventUserJoiningRepository";
 import messageRepository, { REACTION_EMOJIS } from "./messageRepository";
 
-const IMAGE_EXTENSIONS: Record<string, string> = {
+const FILE_EXTENSIONS: Record<string, string> = {
   "image/jpeg": ".jpg",
   "image/png": ".png",
   "image/webp": ".webp",
   "image/gif": ".gif",
   "image/avif": ".avif",
+  "audio/mp4": ".m4a",
 };
+
+// Durée maximale d'un vocal : 5 minutes, avec une marge pour l'arrondi
+// de la mesure faite par le téléphone.
+const MAX_AUDIO_DURATION_MS = 5 * 60 * 1000 + 5000;
 
 const MESSAGE_TOO_LONG = `Le message ne doit pas dépasser ${LIMITS.messageText} caractères.`;
 
-const addImageExtension = async (file: Express.Multer.File) => {
-  const filename = `${file.filename}${IMAGE_EXTENSIONS[file.mimetype] ?? ""}`;
+// L'extension donne au fichier le bon type quand /uploads le sert.
+const addFileExtension = async (file: Express.Multer.File) => {
+  const filename = `${file.filename}${FILE_EXTENSIONS[file.mimetype] ?? ""}`;
   const newPath = path.join(UPLOADS_DIRECTORY, filename);
 
   await fs.rename(file.path, newPath);
@@ -56,7 +62,12 @@ const refreshLinkPreview = async (
 };
 
 const addMessage: RequestHandler = async (req, res, next) => {
-  let imageKept = false;
+  let filesKept = false;
+  const files = req.files as
+    | Record<string, Express.Multer.File[] | undefined>
+    | undefined;
+  const imageFile = files?.image?.[0];
+  const audioFile = files?.audio?.[0];
 
   try {
     if (!req.user) {
@@ -68,7 +79,6 @@ const addMessage: RequestHandler = async (req, res, next) => {
     const eventId = await eventRepository.readIdByUuid(req.params.eventUuid);
     const { replyTo } = req.body;
     const messageText = String(req.body.messagesUser ?? "").trim();
-    const image = req.file ? await addImageExtension(req.file) : null;
 
     if (!eventId) {
       res.sendStatus(404);
@@ -83,9 +93,29 @@ const addMessage: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    if (!messageText && !image) {
+    if (!messageText && !imageFile && !audioFile) {
       res.status(400).json({ message: "Le message est vide." });
       return;
+    }
+
+    const audioDuration = Number(req.body.audioDuration);
+    if (audioFile) {
+      if (messageText || imageFile) {
+        res.status(400).json({
+          message: "Un message vocal ne peut pas contenir de texte ni d'image.",
+        });
+        return;
+      }
+      if (
+        !Number.isInteger(audioDuration) ||
+        audioDuration <= 0 ||
+        audioDuration > MAX_AUDIO_DURATION_MS
+      ) {
+        res.status(400).json({
+          message: "Un message vocal doit durer 5 minutes au maximum.",
+        });
+        return;
+      }
     }
 
     if (messageText.length > LIMITS.messageText) {
@@ -107,14 +137,20 @@ const addMessage: RequestHandler = async (req, res, next) => {
       replyToId = repliedMessage.message_id;
     }
 
+    const image = imageFile ? await addFileExtension(imageFile) : null;
+    const audio = audioFile
+      ? { path: await addFileExtension(audioFile), duration: audioDuration }
+      : null;
+
     const result = await messageRepository.sendMessage(
       eventId,
       userId,
       messageText,
       replyToId,
       image,
+      audio,
     );
-    imageKept = true;
+    filesKept = true;
 
     const io = getIo();
     io.to(`event-${req.params.eventUuid}`).emit("new-message", result);
@@ -130,8 +166,10 @@ const addMessage: RequestHandler = async (req, res, next) => {
     console.error("messageActions.addMessage erreur", error);
     next(error);
   } finally {
-    if (!imageKept && req.file) {
-      await fs.unlink(req.file.path).catch(() => {});
+    if (!filesKept) {
+      for (const file of [imageFile, audioFile]) {
+        if (file) await fs.unlink(file.path).catch(() => {});
+      }
     }
   }
 };
@@ -226,6 +264,13 @@ const editMessage: RequestHandler = async (req, res, next) => {
       return;
     }
 
+    if (found.message.message_audio) {
+      res
+        .status(400)
+        .json({ message: "Un message vocal ne peut pas être modifié." });
+      return;
+    }
+
     if (!messageText && !found.message.message_image) {
       res.status(400).json({ message: "Le message est vide." });
       return;
@@ -285,6 +330,7 @@ const deleteMessage: RequestHandler = async (req, res, next) => {
 
     await messageRepository.delete(found.message.message_id);
     await removeUpload(found.message.message_image);
+    await removeUpload(found.message.message_audio);
 
     getIo()
       .to(`event-${req.params.eventUuid}`)

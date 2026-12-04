@@ -176,6 +176,12 @@
           cursor: zoom-in;
         }
 
+        .message-audio {
+          display: block;
+          width: min(280px, 60vw);
+          height: 40px;
+        }
+
         .message-image {
           display: block;
           max-width: min(280px, 40vw);

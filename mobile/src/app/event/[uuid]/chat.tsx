@@ -1,7 +1,32 @@
-import { SendHorizontal } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from "expo-audio";
+import { Image } from "expo-image";
+import {
+  Camera,
+  ImagePlus,
+  type LucideIcon,
+  Mic,
+  Pencil,
+  Reply,
+  SendHorizontal,
+  Trash2,
+  X,
+} from "lucide-react-native";
+import {
+  type ComponentRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   FlatList,
   KeyboardAvoidingView,
@@ -17,13 +42,24 @@ import {
 } from "react-native-safe-area-context";
 
 import { MessageBubble } from "@/components/MessageBubble";
+import { MessageMenu, messageSummary } from "@/components/MessageMenu";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { pauseActiveVoice } from "@/components/VoicePlayer";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useEvent } from "@/context/EventContext";
 import { ApiError, api } from "@/lib/api";
 import { buildChatItems } from "@/lib/chat";
+import { CameraPermissionError, photoFile, pickPhoto } from "@/lib/photos";
 import { getSocket } from "@/lib/socket";
+import {
+  deleteVoiceFile,
+  formatVoiceDuration,
+  MAX_VOICE_MS,
+  MIN_VOICE_MS,
+  VOICE_RECORDING,
+  voiceFile,
+} from "@/lib/voice";
 import {
   MESSAGE_MAX_LENGTH,
   type Message,
@@ -38,7 +74,7 @@ const addMessage = (messages: Message[], message: Message) =>
     : [...messages, message];
 
 export default function ChatScreen() {
-  const { uuid, event } = useEvent();
+  const { uuid, event, group } = useEvent();
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<Message[] | null>(null);
@@ -46,6 +82,23 @@ export default function ChatScreen() {
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  // Image jointe au prochain message (une seule, comme sur le site).
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [isPicking, setIsPicking] = useState(false);
+  // Menu d'un message (appui long), réponse ou modification en cours.
+  const [menuMessage, setMenuMessage] = useState<Message | null>(null);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  // Message vocal : un appui sur le micro lance l'enregistrement, la
+  // barre qui remplace la saisie permet de l'annuler ou de l'envoyer.
+  const recorder = useAudioRecorder(VOICE_RECORDING);
+  const recorderState = useAudioRecorderState(recorder, 250);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isStartingRecord, setIsStartingRecord] = useState(false);
+  // Évite de traiter deux fois le même vocal (appui sur « envoyer » au
+  // moment où la limite de durée l'envoie déjà).
+  const isRecordingRef = useRef(false);
 
   // Vrai si des messages sont arrivés pendant que l'app était en
   // arrière-plan : on les marquera comme lus au retour.
@@ -175,7 +228,43 @@ export default function ChatScreen() {
   );
 
   const text = draft.trim();
-  const canSend = text.length > 0 && !isSending;
+  const canSend =
+    (editing
+      ? text.length > 0 || editing.message_image !== null
+      : text.length > 0 || photoUri !== null) && !isSending;
+  // Pas de photo ni de vocal pendant une modification : seul le texte change.
+  const canAttach =
+    messages !== null && !isSending && !isPicking && editing === null;
+  // Sans texte ni photo, le bouton d'envoi devient le micro.
+  const showMic = text.length === 0 && photoUri === null && editing === null;
+
+  const attachPhoto = async (source: "camera" | "library") => {
+    setIsPicking(true);
+    setSendError("");
+    try {
+      const uri = await pickPhoto({ crop: false, source });
+      if (uri) setPhotoUri(uri);
+    } catch (error) {
+      setSendError(
+        error instanceof CameraPermissionError
+          ? error.message
+          : "Impossible de préparer cette photo.",
+      );
+    } finally {
+      setIsPicking(false);
+    }
+  };
+
+  // Le message mis à jour remplace l'ancien (le socket le renvoie aussi).
+  const replaceMessage = (updated: Message) =>
+    setMessages(
+      (current) =>
+        current?.map((message) =>
+          message.message_id === updated.message_id ? updated : message,
+        ) ?? null,
+    );
+
+  const replyToId = replyTo ? String(replyTo.message_id) : "";
 
   const send = async () => {
     if (!canSend) return;
@@ -183,12 +272,36 @@ export default function ChatScreen() {
     setIsSending(true);
     setSendError("");
     try {
+      if (editing) {
+        replaceMessage(
+          await api<Message>(`/api/messages/${uuid}/${editing.message_id}`, {
+            method: "PUT",
+            body: { messagesUser: text },
+          }),
+        );
+        setEditing(null);
+        setDraft("");
+        return;
+      }
+
+      let body: FormData | { messagesUser: string; replyTo: string } = {
+        messagesUser: text,
+        replyTo: replyToId,
+      };
+      if (photoUri) {
+        body = new FormData();
+        body.append("messagesUser", text);
+        body.append("replyTo", replyToId);
+        body.append("image", photoFile(photoUri, "message.jpg"));
+      }
       const message = await api<Message>(`/api/messages/${uuid}`, {
         method: "POST",
-        body: { messagesUser: text },
+        body,
       });
       setMessages((current) => current && addMessage(current, message));
       setDraft("");
+      setPhotoUri(null);
+      setReplyTo(null);
     } catch (error) {
       setSendError(
         error instanceof ApiError
@@ -199,6 +312,187 @@ export default function ChatScreen() {
       setIsSending(false);
     }
   };
+
+  const startRecording = async () => {
+    if (!canAttach || isStartingRecord) return;
+    setIsStartingRecord(true);
+    setSendError("");
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        setSendError(
+          "WeGather n'a pas accès au micro. Autorise-le dans les réglages du téléphone.",
+        );
+        return;
+      }
+      // Sinon le vocal en cours de lecture serait enregistré aussi.
+      pauseActiveVoice();
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+      });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      isRecordingRef.current = true;
+      setIsRecording(true);
+    } catch {
+      setSendError("Impossible de démarrer l'enregistrement.");
+    } finally {
+      setIsStartingRecord(false);
+    }
+  };
+
+  // Arrête l'enregistrement et renvoie le fichier avec sa durée, ou null
+  // s'il est déjà arrêté.
+  const stopRecording = async () => {
+    if (!isRecordingRef.current) return null;
+    isRecordingRef.current = false;
+    const duration = recorder.getStatus().durationMillis;
+    setIsRecording(false);
+    try {
+      await recorder.stop();
+    } catch {}
+    await setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    return { uri: recorder.uri, duration: Math.round(duration) };
+  };
+
+  const cancelRecording = async () => {
+    const recording = await stopRecording();
+    deleteVoiceFile(recording?.uri ?? null);
+  };
+
+  const sendRecording = async () => {
+    const recording = await stopRecording();
+    if (!recording) return;
+    const { uri, duration } = recording;
+    if (!uri) {
+      setSendError("L'enregistrement a échoué, réessaie.");
+      return;
+    }
+    if (duration < MIN_VOICE_MS) {
+      deleteVoiceFile(uri);
+      setSendError(
+        "Message vocal trop court : appuie sur le micro pour parler.",
+      );
+      return;
+    }
+
+    setIsSending(true);
+    setSendError("");
+    try {
+      const body = new FormData();
+      body.append("audio", voiceFile(uri));
+      body.append("audioDuration", String(Math.min(duration, MAX_VOICE_MS)));
+      body.append("replyTo", replyToId);
+      const message = await api<Message>(`/api/messages/${uuid}`, {
+        method: "POST",
+        body,
+      });
+      setMessages((current) => current && addMessage(current, message));
+      setReplyTo(null);
+      deleteVoiceFile(uri);
+    } catch (error) {
+      setSendError(
+        error instanceof ApiError
+          ? error.message
+          : "Le message vocal n'a pas pu être envoyé.",
+      );
+      deleteVoiceFile(uri);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const toggleReaction = async (message: Message, emoji: string) => {
+    setMenuMessage(null);
+    try {
+      const result = await api<{
+        message_id: number;
+        reactions: Message["reactions"];
+      }>(`/api/messages/${uuid}/${message.message_id}/reactions`, {
+        method: "POST",
+        body: { emoji },
+      });
+      setMessages(
+        (current) =>
+          current?.map((item) =>
+            item.message_id === result.message_id
+              ? { ...item, reactions: result.reactions }
+              : item,
+          ) ?? null,
+      );
+    } catch (error) {
+      setSendError(
+        error instanceof ApiError ? error.message : "La réaction a échoué.",
+      );
+    }
+  };
+
+  const startReply = (message: Message) => {
+    setMenuMessage(null);
+    if (editing) setDraft("");
+    setEditing(null);
+    setReplyTo(message);
+    inputRef.current?.focus();
+  };
+
+  const startEdit = (message: Message) => {
+    setMenuMessage(null);
+    setReplyTo(null);
+    setPhotoUri(null);
+    setEditing(message);
+    setDraft(message.message_text);
+    inputRef.current?.focus();
+  };
+
+  const cancelCompose = () => {
+    if (editing) setDraft("");
+    setEditing(null);
+    setReplyTo(null);
+  };
+
+  const confirmDelete = (message: Message) => {
+    setMenuMessage(null);
+    Alert.alert(
+      "Supprimer le message ?",
+      "Le message sera supprimé pour tous les participants.",
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Supprimer",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await api(`/api/messages/${uuid}/${message.message_id}`, {
+                method: "DELETE",
+              });
+              setMessages(
+                (current) =>
+                  current?.filter(
+                    (item) => item.message_id !== message.message_id,
+                  ) ?? null,
+              );
+              if (replyTo?.message_id === message.message_id) setReplyTo(null);
+              if (editing?.message_id === message.message_id) cancelCompose();
+            } catch (error) {
+              Alert.alert(
+                "Le message n'a pas été supprimé",
+                error instanceof ApiError ? error.message : "Erreur serveur",
+              );
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  // Au bout de 5 minutes, le vocal part tout seul.
+  const elapsed = isRecording ? recorderState.durationMillis : 0;
+  const sendRecordingRef = useRef(sendRecording);
+  sendRecordingRef.current = sendRecording;
+  useEffect(() => {
+    if (isRecording && elapsed >= MAX_VOICE_MS) sendRecordingRef.current();
+  }, [isRecording, elapsed]);
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
@@ -222,6 +516,14 @@ export default function ChatScreen() {
               <ActivityIndicator color={colors.accentDark} />
             )}
           </View>
+        ) : items.length === 0 ? (
+          // Hors de la liste : une liste inversée retourne aussi son
+          // ListEmptyComponent (à l'envers et en miroir sur Android).
+          <View style={styles.centered}>
+            <Text style={styles.stateText}>
+              Aucun message pour le moment. Lancez la conversation !
+            </Text>
+          </View>
         ) : (
           <FlatList
             inverted
@@ -229,11 +531,6 @@ export default function ChatScreen() {
             keyExtractor={(item) => item.key}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={
-              <Text style={[styles.stateText, styles.emptyText]}>
-                Aucun message pour le moment. Lancez la conversation !
-              </Text>
-            }
             renderItem={({ item }) =>
               item.type === "day" ? (
                 <Text style={styles.day}>{item.label}</Text>
@@ -244,6 +541,13 @@ export default function ChatScreen() {
                   isFirstOfGroup={item.isFirstOfGroup}
                   isLastOfGroup={item.isLastOfGroup}
                   currentUserId={user?.id}
+                  onLongPress={() => {
+                    // Pas de menu pendant l'enregistrement d'un vocal.
+                    if (!isRecordingRef.current) setMenuMessage(item.message);
+                  }}
+                  onToggleReaction={(emoji) =>
+                    toggleReaction(item.message, emoji)
+                  }
                 />
               )
             }
@@ -259,41 +563,203 @@ export default function ChatScreen() {
           {sendError !== "" && (
             <Text style={styles.sendError}>{sendError}</Text>
           )}
-          <View style={styles.composerRow}>
-            <TextInput
-              style={styles.input}
-              value={draft}
-              onChangeText={(value) => {
-                setDraft(value);
-                if (sendError) setSendError("");
-              }}
-              placeholder="Écrire un message…"
-              placeholderTextColor={colors.textMuted}
-              multiline
-              maxLength={MESSAGE_MAX_LENGTH}
-              editable={messages !== null}
-            />
-            <Pressable
-              onPress={send}
-              disabled={!canSend}
-              style={({ pressed }) => [
-                styles.sendButton,
-                !canSend && styles.sendButtonDisabled,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Envoyer le message"
-            >
-              {isSending ? (
-                <ActivityIndicator color={colors.neutral} size="small" />
+          {(replyTo || editing) && (
+            <View style={styles.context}>
+              {replyTo ? (
+                <Reply size={18} color={colors.title} />
               ) : (
-                <SendHorizontal size={20} color={colors.neutral} />
+                <Pencil size={18} color={colors.title} />
               )}
-            </Pressable>
-          </View>
+              <View style={styles.contextBody}>
+                <Text style={styles.contextTitle} numberOfLines={1}>
+                  {replyTo
+                    ? `Réponse à ${replyTo.user_username}`
+                    : "Modification du message"}
+                </Text>
+                <Text style={styles.contextText} numberOfLines={1}>
+                  {messageSummary((replyTo ?? editing) as Message)}
+                </Text>
+              </View>
+              <Pressable
+                onPress={cancelCompose}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  replyTo ? "Annuler la réponse" : "Annuler la modification"
+                }
+              >
+                <X size={18} color={colors.textMuted} />
+              </Pressable>
+            </View>
+          )}
+          {photoUri && (
+            <View style={styles.preview}>
+              <Image
+                source={photoUri}
+                style={styles.previewImage}
+                contentFit="cover"
+                accessibilityLabel="Photo à envoyer"
+              />
+              <Pressable
+                onPress={() => setPhotoUri(null)}
+                disabled={isSending}
+                hitSlop={8}
+                style={styles.previewRemove}
+                accessibilityRole="button"
+                accessibilityLabel="Retirer la photo"
+              >
+                <X size={14} color={colors.neutral} />
+              </Pressable>
+            </View>
+          )}
+          {isRecording ? (
+            <View style={styles.composerRow}>
+              <Pressable
+                onPress={cancelRecording}
+                hitSlop={4}
+                style={({ pressed }) => [
+                  styles.attachButton,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Annuler le message vocal"
+              >
+                <Trash2 size={22} color={colors.negative} />
+              </Pressable>
+              <View style={styles.recording} accessibilityLiveRegion="polite">
+                <View style={styles.recordingDot} />
+                <Text style={styles.recordingText}>
+                  {formatVoiceDuration(elapsed)}
+                </Text>
+                <Text style={styles.recordingHint} numberOfLines={1}>
+                  Enregistrement… (5:00 max)
+                </Text>
+              </View>
+              <Pressable
+                onPress={sendRecording}
+                style={({ pressed }) => [
+                  styles.sendButton,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Envoyer le message vocal"
+              >
+                <SendHorizontal size={20} color={colors.neutral} />
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.composerRow}>
+              <AttachButton
+                Icon={Camera}
+                label="Prendre une photo"
+                disabled={!canAttach}
+                onPress={() => attachPhoto("camera")}
+              />
+              <AttachButton
+                Icon={ImagePlus}
+                label="Joindre une image de la galerie"
+                disabled={!canAttach}
+                onPress={() => attachPhoto("library")}
+              />
+              <TextInput
+                ref={inputRef}
+                style={styles.input}
+                value={draft}
+                onChangeText={(value) => {
+                  setDraft(value);
+                  if (sendError) setSendError("");
+                }}
+                placeholder="Écrire un message…"
+                placeholderTextColor={colors.textMuted}
+                multiline
+                maxLength={MESSAGE_MAX_LENGTH}
+                editable={messages !== null}
+              />
+              {showMic ? (
+                <Pressable
+                  onPress={startRecording}
+                  disabled={!canAttach || isStartingRecord}
+                  style={({ pressed }) => [
+                    styles.sendButton,
+                    !canAttach && styles.sendButtonDisabled,
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Enregistrer un message vocal"
+                >
+                  {isSending || isStartingRecord ? (
+                    <ActivityIndicator color={colors.neutral} size="small" />
+                  ) : (
+                    <Mic size={20} color={colors.neutral} />
+                  )}
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={send}
+                  disabled={!canSend}
+                  style={({ pressed }) => [
+                    styles.sendButton,
+                    !canSend && styles.sendButtonDisabled,
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Envoyer le message"
+                >
+                  {isSending ? (
+                    <ActivityIndicator color={colors.neutral} size="small" />
+                  ) : (
+                    <SendHorizontal size={20} color={colors.neutral} />
+                  )}
+                </Pressable>
+              )}
+            </View>
+          )}
         </View>
       </KeyboardAvoidingView>
+
+      <MessageMenu
+        message={menuMessage}
+        currentUserId={user?.id}
+        canDelete={
+          menuMessage !== null &&
+          (menuMessage.user_id === user?.id || group?.host_id === user?.id)
+        }
+        onClose={() => setMenuMessage(null)}
+        onReact={(emoji) => menuMessage && toggleReaction(menuMessage, emoji)}
+        onReply={() => menuMessage && startReply(menuMessage)}
+        onEdit={() => menuMessage && startEdit(menuMessage)}
+        onDelete={() => menuMessage && confirmDelete(menuMessage)}
+      />
     </SafeAreaView>
+  );
+}
+
+function AttachButton({
+  Icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  Icon: LucideIcon;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={4}
+      style={({ pressed }) => [
+        styles.attachButton,
+        (pressed || disabled) && styles.pressed,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+    >
+      <Icon size={22} color={colors.title} />
+    </Pressable>
   );
 }
 
@@ -317,10 +783,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.text,
     textAlign: "center",
-  },
-  emptyText: {
-    marginVertical: spacing.xl,
-    transform: [{ scaleY: -1 }],
   },
   link: {
     fontFamily: fonts.semiBold,
@@ -371,6 +833,89 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 15,
     color: colors.text,
+  },
+  attachButton: {
+    width: 34,
+    height: 42,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  context: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.accent,
+    borderRadius: 8,
+    backgroundColor: colors.neutral,
+  },
+  contextBody: {
+    flex: 1,
+  },
+  contextTitle: {
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    color: colors.title,
+  },
+  contextText: {
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  preview: {
+    alignSelf: "flex-start",
+    width: 84,
+    height: 84,
+    overflow: "hidden",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  previewImage: {
+    width: "100%",
+    height: "100%",
+  },
+  previewRemove: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 11,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+  },
+  recording: {
+    flex: 1,
+    minHeight: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: 14,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.neutral,
+  },
+  recordingDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.negative,
+  },
+  recordingText: {
+    fontFamily: fonts.semiBold,
+    fontSize: 15,
+    color: colors.text,
+  },
+  recordingHint: {
+    flex: 1,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    color: colors.textMuted,
   },
   sendButton: {
     width: 42,

@@ -11,6 +11,7 @@ type MessageOwnerRow = RowDataPacket & {
   message_id_event: number;
   message_id_user: number;
   message_image: string | null;
+  message_audio: string | null;
 };
 
 type MessageRow = RowDataPacket & {
@@ -39,6 +40,8 @@ const MESSAGE_SELECT = `SELECT
   m.message_edited_at,
   m.message_reply_to,
   m.message_image,
+  m.message_audio,
+  m.message_audio_duration,
   m.message_link_url,
   m.message_link_site,
   m.message_link_title,
@@ -51,6 +54,7 @@ const MESSAGE_SELECT = `SELECT
   e.event_name,
   r.message_text AS reply_text,
   r.message_image AS reply_image,
+  r.message_audio AS reply_audio,
   ru.user_username AS reply_username
 FROM message AS m
 JOIN user AS u
@@ -69,6 +73,7 @@ class MessageRepository {
     messageText: string,
     replyTo: number | null,
     image: string | null,
+    audio: { path: string; duration: number } | null = null,
   ) {
     const [result] = await mysql.query<ResultSetHeader>(
       `INSERT INTO message (
@@ -76,10 +81,20 @@ class MessageRepository {
       message_id_user,
       message_text,
       message_reply_to,
-      message_image
+      message_image,
+      message_audio,
+      message_audio_duration
     )
-    VALUES (?, ?, ?, ?, ?)`,
-      [eventId, userId, messageText, replyTo, image],
+    VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        eventId,
+        userId,
+        messageText,
+        replyTo,
+        image,
+        audio?.path ?? null,
+        audio?.duration ?? null,
+      ],
     );
 
     return this.readById(result.insertId);
@@ -178,7 +193,8 @@ class MessageRepository {
 
   async readOwner(messageId: number) {
     const [rows] = await mysql.query<MessageOwnerRow[]>(
-      `SELECT message_id, message_id_event, message_id_user, message_image
+      `SELECT message_id, message_id_event, message_id_user, message_image,
+      message_audio
     FROM message
     WHERE message_id = ?`,
       [messageId],

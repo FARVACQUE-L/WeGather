@@ -11,21 +11,42 @@ const SQUARE_WIDTH = 600;
 // Photos de galerie : cadrage d'origine, plus grand côté limité.
 const GALLERY_MAX_SIDE = 2000;
 
-// Choisit une photo dans la galerie du téléphone et la prépare pour
-// l'envoi. Renvoie null si l'utilisateur annule.
+// Levée quand l'utilisateur a refusé l'accès à l'appareil photo.
+export class CameraPermissionError extends Error {
+  constructor() {
+    super(
+      "WeGather n'a pas accès à l'appareil photo. Autorise-le dans les réglages du téléphone.",
+    );
+  }
+}
+
+// Choisit une photo dans la galerie du téléphone (ou la prend avec
+// l'appareil photo) et la prépare pour l'envoi. Renvoie null si
+// l'utilisateur annule.
 // crop: false garde le cadrage d'origine (galerie) au lieu du 4/3.
 // square: true recadre en carré (photo de profil) au lieu du 4/3.
 export const pickPhoto = async ({
   crop = true,
   square = false,
+  source = "library",
 }: {
   crop?: boolean;
   square?: boolean;
+  source?: "library" | "camera";
 } = {}): Promise<string | null> => {
   const ratio = square ? 1 : RATIO;
   const outputWidth = square ? SQUARE_WIDTH : OUTPUT_WIDTH;
 
-  const result = await ImagePicker.launchImageLibraryAsync({
+  if (source === "camera") {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) throw new CameraPermissionError();
+  }
+  const launch =
+    source === "camera"
+      ? ImagePicker.launchCameraAsync
+      : ImagePicker.launchImageLibraryAsync;
+
+  const result = await launch({
     mediaTypes: ["images"],
     // Recadrage manuel sur Android ; sur iPhone le recadrage système est
     // forcément carré : pour le 4/3, on recadre au centre ci-dessous.

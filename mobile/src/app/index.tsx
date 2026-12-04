@@ -1,5 +1,6 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
-import { KeyRound, Plus } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -12,10 +13,16 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AddEventModal } from "@/components/AddEventModal";
 import { AppHeader } from "@/components/AppHeader";
 import { EventCard } from "@/components/EventCard";
-import { JoinEventModal } from "@/components/JoinEventModal";
-import { colors, fonts, spacing } from "@/constants/theme";
+import {
+  buttonGradient,
+  buttonShadow,
+  colors,
+  fonts,
+  spacing,
+} from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, api } from "@/lib/api";
 import { parseDay, startOfToday } from "@/lib/dates";
@@ -40,7 +47,7 @@ export default function EventsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [isJoinOpen, setIsJoinOpen] = useState(false);
+  const [isAddOpen, setIsAddOpen] = useState(false);
 
   const loadEvents = useCallback(async () => {
     try {
@@ -70,7 +77,7 @@ export default function EventsScreen() {
         method: "POST",
         body: { event_link_key: code },
       });
-      setIsJoinOpen(false);
+      setIsAddOpen(false);
       openEvent(event.event_uuid);
     } catch (error) {
       return error instanceof ApiError ? error.message : "Erreur serveur";
@@ -129,7 +136,11 @@ export default function EventsScreen() {
                   <Pressable
                     key={value}
                     onPress={() => setFilter(value)}
-                    style={[styles.filter, active && styles.filterActive]}
+                    style={[
+                      styles.filter,
+                      buttonShadow,
+                      active && styles.filterActive,
+                    ]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                   >
@@ -145,35 +156,28 @@ export default function EventsScreen() {
                 );
               })}
             </View>
-            <View style={styles.actions}>
-              <Pressable
-                onPress={() => router.push("/event-form")}
-                style={({ pressed }) => [
-                  styles.action,
-                  styles.createAction,
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Créer un événement"
+            <Pressable
+              onPress={() => setIsAddOpen(true)}
+              style={({ pressed }) => [
+                styles.add,
+                buttonShadow,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+            >
+              {/* Même dégradé et même libellé que le bouton du site. */}
+              <LinearGradient
+                colors={buttonGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.addGradient}
               >
                 <Plus size={18} color={colors.neutral} />
-                <Text style={[styles.actionText, styles.createText]}>
-                  Créer
+                <Text style={styles.addText}>
+                  Créer / Rejoindre un événement
                 </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setIsJoinOpen(true)}
-                style={({ pressed }) => [
-                  styles.action,
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Rejoindre un événement"
-              >
-                <KeyRound size={18} color={colors.title} />
-                <Text style={styles.actionText}>Rejoindre</Text>
-              </Pressable>
-            </View>
+              </LinearGradient>
+            </Pressable>
           </View>
         }
         ListEmptyComponent={
@@ -204,10 +208,14 @@ export default function EventsScreen() {
         )}
       />
 
-      <JoinEventModal
-        visible={isJoinOpen}
-        onCancel={() => setIsJoinOpen(false)}
-        onSubmit={joinEvent}
+      <AddEventModal
+        visible={isAddOpen}
+        onCancel={() => setIsAddOpen(false)}
+        onCreate={() => {
+          setIsAddOpen(false);
+          router.push("/event-form");
+        }}
+        onJoin={joinEvent}
       />
     </SafeAreaView>
   );
@@ -244,11 +252,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 20,
     backgroundColor: colors.neutral,
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 3,
-    shadowOffset: { width: 1, height: 1 },
   },
   filterActive: {
     backgroundColor: colors.accentDark,
@@ -261,33 +264,25 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: colors.neutral,
   },
-  actions: {
-    flexDirection: "row",
-    gap: spacing.md,
+  // Pas d'overflow: "hidden" ici : il couperait l'ombre. Le dégradé est
+  // arrondi lui-même.
+  add: {
     alignSelf: "stretch",
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: colors.accentDark,
   },
-  action: {
+  addGradient: {
     flex: 1,
+    borderRadius: 999,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
-    height: 44,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.neutral,
   },
-  createAction: {
-    borderColor: colors.accentDark,
-    backgroundColor: colors.accentDark,
-  },
-  actionText: {
+  addText: {
     fontFamily: fonts.semiBold,
     fontSize: 14,
-    color: colors.title,
-  },
-  createText: {
     color: colors.neutral,
   },
   pressed: {

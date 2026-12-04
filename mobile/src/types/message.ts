@@ -12,6 +12,9 @@ export type Message = {
   message_edited_at: string | null;
   message_reply_to: number | null;
   message_image: string | null;
+  // Message vocal (.m4a) et sa durée en millisecondes.
+  message_audio: string | null;
+  message_audio_duration: number | null;
   message_link_url: string | null;
   message_link_site: string | null;
   message_link_title: string | null;
@@ -22,6 +25,7 @@ export type Message = {
   user_profile_picture: string | null;
   reply_text: string | null;
   reply_image: string | null;
+  reply_audio: string | null;
   reply_username: string | null;
   reactions: Reaction[];
 };

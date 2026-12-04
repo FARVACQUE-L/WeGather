@@ -185,8 +185,10 @@ class EventRepository {
       UNION ALL
       SELECT reservation_picture FROM reservation WHERE reservation_id_event = ?
       UNION ALL
-      SELECT message_image FROM message WHERE message_id_event = ?`,
-      [eventId, eventId, eventId, eventId],
+      SELECT message_image FROM message WHERE message_id_event = ?
+      UNION ALL
+      SELECT message_audio FROM message WHERE message_id_event = ?`,
+      [eventId, eventId, eventId, eventId, eventId],
     );
     return rows.map((row) => row.image as string | null);
   }

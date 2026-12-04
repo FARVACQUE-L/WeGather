@@ -1,7 +1,10 @@
 import express from "express";
 import authorization from "../../middleware/auth";
 import { messageLimit } from "../../middleware/rateLimit";
-import upload, { verifyFileSignatures } from "../../middleware/upload";
+import {
+  uploadMessageFiles,
+  verifyFileSignatures,
+} from "../../middleware/upload";
 import { validateIds } from "../../middleware/validateIds";
 import messageActions from "./messageActions";
 
@@ -18,7 +21,10 @@ messageRoutes.post(
   "/api/messages/:eventUuid",
   authorization,
   messageLimit,
-  upload.single("image"),
+  uploadMessageFiles.fields([
+    { name: "image", maxCount: 1 },
+    { name: "audio", maxCount: 1 },
+  ]),
   verifyFileSignatures,
   messageActions.addMessage,
 );

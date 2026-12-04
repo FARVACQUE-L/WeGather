@@ -17,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { DateTimeField } from "@/components/DateTimeField";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { colors, fonts, spacing } from "@/constants/theme";
+import { buttonShadow, colors, fonts, spacing } from "@/constants/theme";
 import { startOfToday, toDayString } from "@/lib/dates";
 import { imageUrl } from "@/lib/imageUrl";
 import { photoFile, pickPhoto } from "@/lib/photos";
@@ -245,6 +245,7 @@ export function EventForm({
               disabled={isPreparingPhoto || isSaving}
               style={({ pressed }) => [
                 styles.photoButton,
+                buttonShadow,
                 pressed && styles.pressed,
               ]}
               accessibilityRole="button"
@@ -264,6 +265,7 @@ export function EventForm({
                 disabled={isPreparingPhoto || isSaving}
                 style={({ pressed }) => [
                   styles.photoButton,
+                  buttonShadow,
                   pressed && styles.pressed,
                 ]}
                 accessibilityRole="button"
@@ -291,7 +293,11 @@ export function EventForm({
           <Pressable
             onPress={save}
             disabled={isSaving || isPreparingPhoto}
-            style={({ pressed }) => [styles.submit, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.submit,
+              buttonShadow,
+              pressed && styles.pressed,
+            ]}
             accessibilityRole="button"
           >
             <LinearGradient
@@ -405,9 +411,9 @@ const styles = StyleSheet.create({
   submit: {
     marginTop: spacing.lg,
     borderRadius: 20,
-    overflow: "hidden",
   },
   submitInner: {
+    borderRadius: 20,
     height: 46,
     alignItems: "center",
     justifyContent: "center",

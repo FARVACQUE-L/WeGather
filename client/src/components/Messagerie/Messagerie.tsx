@@ -98,8 +98,11 @@ type ReceptionMessagesUser = {
   message_reply_to: number | null;
   reply_text: string | null;
   reply_image: string | null;
+  reply_audio: string | null;
   reply_username: string | null;
   message_image: string | null;
+  message_audio: string | null;
+  message_audio_duration: number | null;
   message_link_url: string | null;
   message_link_site: string | null;
   message_link_title: string | null;
@@ -137,8 +140,11 @@ const ACCEPTED_IMAGE_TYPES = [
 ];
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024;
 
-const quoteText = (text: string | null, image: string | null) =>
-  text || (image ? "📷 Photo" : "");
+const quoteText = (
+  text: string | null,
+  image: string | null,
+  audio: string | null = null,
+) => text || (image ? "📷 Photo" : audio ? "🎤 Message vocal" : "");
 
 function Messagerie() {
   const [messagesUser, setMessagesUser] = useState("");
@@ -927,6 +933,7 @@ function Messagerie() {
                                     {quoteText(
                                       reception.reply_text,
                                       reception.reply_image,
+                                      reception.reply_audio,
                                     )}
                                   </span>
                                 </span>
@@ -938,6 +945,17 @@ function Messagerie() {
                                   />
                                 )}
                               </span>
+                            )}
+                            {reception.message_audio && (
+                              // Vocal envoyé depuis l'application mobile, que le site lit seulement.
+                              // biome-ignore lint/a11y/useMediaCaption: aucune transcription n'existe pour ces vocaux.
+                              <audio
+                                className="message-audio"
+                                controls
+                                preload="metadata"
+                                src={`${import.meta.env.VITE_API_URL}${reception.message_audio}`}
+                                aria-label={`Message vocal de ${reception.user_username}`}
+                              />
                             )}
                             {reception.message_image && (
                               <button
@@ -1112,6 +1130,7 @@ function Messagerie() {
                   {quoteText(
                     (replyTo ?? editing)?.message_text ?? null,
                     (replyTo ?? editing)?.message_image ?? null,
+                    (replyTo ?? editing)?.message_audio ?? null,
                   )}
                 </p>
               </div>
@@ -1288,16 +1307,17 @@ function Messagerie() {
               <Reply size={15} />
               Répondre
             </button>
-            {openMenu.message.user_id === userId && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => startEdit(openMenu.message)}
-              >
-                <Pencil size={15} />
-                Modifier
-              </button>
-            )}
+            {openMenu.message.user_id === userId &&
+              !openMenu.message.message_audio && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => startEdit(openMenu.message)}
+                >
+                  <Pencil size={15} />
+                  Modifier
+                </button>
+              )}
             {(openMenu.message.user_id === userId || userId === hostId) && (
               <button
                 type="button"

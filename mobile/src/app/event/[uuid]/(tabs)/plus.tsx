@@ -22,7 +22,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { colors, fonts, spacing } from "@/constants/theme";
+import { buttonShadow, colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { useEvent } from "@/context/EventContext";
 import { ApiError, api } from "@/lib/api";
@@ -123,7 +123,11 @@ export default function PlusScreen() {
           <Pressable
             key={title}
             onPress={() => router.push(href)}
-            style={({ pressed }) => [styles.entry, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.entry,
+              buttonShadow,
+              pressed && styles.pressed,
+            ]}
             accessibilityRole="button"
           >
             <View style={styles.icon}>
