@@ -16,7 +16,7 @@ export default function EditEventScreen() {
     } catch (error) {
       return error instanceof ApiError
         ? error.message
-        : "Une erreur est survenue, veuillez réessayer.";
+        : "Une erreur est survenue, réessaie.";
     }
     // Met à jour tous les écrans de l'événement avant d'y revenir.
     await reload();

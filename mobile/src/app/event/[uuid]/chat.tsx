@@ -41,6 +41,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
+import { ImageViewer } from "@/components/ImageViewer";
 import { MessageBubble } from "@/components/MessageBubble";
 import { MessageMenu, messageSummary } from "@/components/MessageMenu";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -87,6 +88,8 @@ export default function ChatScreen() {
   const [isPicking, setIsPicking] = useState(false);
   // Menu d'un message (appui long), réponse ou modification en cours.
   const [menuMessage, setMenuMessage] = useState<Message | null>(null);
+  // Message dont la photo est ouverte en plein écran.
+  const [viewerMessage, setViewerMessage] = useState<Message | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -221,6 +224,24 @@ export default function ChatScreen() {
       socket.off("message-reactions", handleReactions);
     };
   }, [user?.id, loadMessages, markAsRead]);
+
+  // Message supprimé (par son auteur ou l'hôte, ici ou sur le site) : son
+  // menu, sa photo en grand, la réponse ou la modification en cours se
+  // ferment au lieu de viser un message qui n'existe plus.
+  useEffect(() => {
+    if (!messages) return;
+    const ids = new Set(messages.map((message) => message.message_id));
+    const isGone = (message: Message | null) =>
+      message !== null && !ids.has(message.message_id);
+
+    if (isGone(menuMessage)) setMenuMessage(null);
+    if (isGone(viewerMessage)) setViewerMessage(null);
+    if (isGone(replyTo)) setReplyTo(null);
+    if (isGone(editing)) {
+      setEditing(null);
+      setDraft("");
+    }
+  }, [messages, menuMessage, viewerMessage, replyTo, editing]);
 
   const items = useMemo(
     () => (messages ? buildChatItems(messages) : []),
@@ -472,8 +493,6 @@ export default function ChatScreen() {
                     (item) => item.message_id !== message.message_id,
                   ) ?? null,
               );
-              if (replyTo?.message_id === message.message_id) setReplyTo(null);
-              if (editing?.message_id === message.message_id) cancelCompose();
             } catch (error) {
               Alert.alert(
                 "Le message n'a pas été supprimé",
@@ -485,6 +504,24 @@ export default function ChatScreen() {
       ],
     );
   };
+
+  // Écran quitté pendant un enregistrement : le vocal est abandonné et le
+  // téléphone sort du mode enregistrement (sinon, sur iPhone, le son
+  // continuerait de sortir par l'écouteur).
+  useEffect(
+    () => () => {
+      if (!isRecordingRef.current) return;
+      isRecordingRef.current = false;
+      let uri: string | null = null;
+      try {
+        uri = recorder.uri;
+        recorder.stop().catch(() => {});
+      } catch {}
+      deleteVoiceFile(uri);
+      setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    },
+    [recorder],
+  );
 
   // Au bout de 5 minutes, le vocal part tout seul.
   const elapsed = isRecording ? recorderState.durationMillis : 0;
@@ -521,7 +558,7 @@ export default function ChatScreen() {
           // ListEmptyComponent (à l'envers et en miroir sur Android).
           <View style={styles.centered}>
             <Text style={styles.stateText}>
-              Aucun message pour le moment. Lancez la conversation !
+              Aucun message pour le moment. Lance la conversation !
             </Text>
           </View>
         ) : (
@@ -548,6 +585,9 @@ export default function ChatScreen() {
                   onToggleReaction={(emoji) =>
                     toggleReaction(item.message, emoji)
                   }
+                  onOpenImage={() => {
+                    if (!isRecordingRef.current) setViewerMessage(item.message);
+                  }}
                 />
               )
             }
@@ -729,6 +769,11 @@ export default function ChatScreen() {
         onReply={() => menuMessage && startReply(menuMessage)}
         onEdit={() => menuMessage && startEdit(menuMessage)}
         onDelete={() => menuMessage && confirmDelete(menuMessage)}
+      />
+
+      <ImageViewer
+        message={viewerMessage}
+        onClose={() => setViewerMessage(null)}
       />
     </SafeAreaView>
   );

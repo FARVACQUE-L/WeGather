@@ -18,6 +18,8 @@ type Props = {
   onLongPress: () => void;
   // Appui sur une réaction affichée : l'ajoute ou la retire.
   onToggleReaction: (emoji: string) => void;
+  // Appui sur la photo du message : l'ouvre en plein écran.
+  onOpenImage: () => void;
 };
 
 const AVATAR_SIZE = 30;
@@ -30,6 +32,7 @@ export function MessageBubble({
   currentUserId,
   onLongPress,
   onToggleReaction,
+  onOpenImage,
 }: Props) {
   const image = imageUrl(message.message_image);
   const avatar = imageUrl(message.user_profile_picture);
@@ -111,12 +114,21 @@ export function MessageBubble({
           )}
 
           {image && (
-            <Image
-              source={image}
-              style={styles.image}
-              contentFit="cover"
-              transition={200}
-            />
+            <Pressable
+              onPress={onOpenImage}
+              onLongPress={onLongPress}
+              delayLongPress={300}
+              style={({ pressed }) => pressed && styles.imagePressed}
+              accessibilityRole="imagebutton"
+              accessibilityLabel="Ouvrir la photo en grand"
+            >
+              <Image
+                source={image}
+                style={styles.image}
+                contentFit="cover"
+                transition={200}
+              />
+            </Pressable>
           )}
 
           {message.message_audio && (
@@ -326,6 +338,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     borderRadius: 10,
     backgroundColor: "#fbf2ed",
+  },
+  imagePressed: {
+    opacity: 0.8,
   },
   text: {
     fontFamily: fonts.regular,

@@ -16,7 +16,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { API_URL, SITE_URL } from "@/constants/config";
-import { colors, fonts, spacing } from "@/constants/theme";
+import { buttonShadow, colors, fonts, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, api } from "@/lib/api";
 
@@ -103,10 +103,10 @@ export default function LoginScreen() {
                 style={styles.heroOverlay}
               >
                 <Text style={styles.heroTitle}>
-                  Facilitez vos prochains événements.
+                  Facilite tes prochains événements.
                 </Text>
                 <Text style={styles.heroText}>
-                  WeGather vous propose une expérience utilisateur simple et
+                  WeGather te propose une expérience utilisateur simple et
                   efficace.
                 </Text>
               </LinearGradient>
@@ -115,13 +115,13 @@ export default function LoginScreen() {
             <View style={styles.form}>
               <Text style={styles.title}>Bienvenue</Text>
               <Text style={styles.subtitle}>
-                Connectez-vous à votre tableau de bord.
+                Connecte-toi à ton tableau de bord.
               </Text>
 
               <Text style={styles.label}>Email</Text>
               <TextInput
                 style={[styles.input, focused === "email" && styles.inputFocus]}
-                placeholder="Entrez votre email"
+                placeholder="Entre ton email"
                 placeholderTextColor="#aaa"
                 value={email}
                 onChangeText={setEmail}
@@ -152,7 +152,7 @@ export default function LoginScreen() {
                     styles.passwordInput,
                     focused === "password" && styles.inputFocus,
                   ]}
-                  placeholder="Entrez votre mot de passe"
+                  placeholder="Entre ton mot de passe"
                   placeholderTextColor="#aaa"
                   value={password}
                   onChangeText={setPassword}
@@ -284,15 +284,15 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     backgroundColor: colors.neutral,
-    overflow: "hidden",
-    elevation: 4,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
+    ...buttonShadow,
   },
+  // Coins arrondis de l'image ici : un overflow sur la carte couperait
+  // son ombre.
   hero: {
     height: 160,
+    overflow: "hidden",
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
   },
   heroOverlay: {
     flex: 1,

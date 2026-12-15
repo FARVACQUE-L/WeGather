@@ -7,7 +7,7 @@ import {
   Utensils,
 } from "lucide-react-native";
 
-import { parseDay } from "@/lib/dates";
+import { parseDay, toDayString } from "@/lib/dates";
 import type { Reservation } from "@/types/reservation";
 
 // Mêmes types que client/src/components/Reservation/reservationWallet.ts.
@@ -119,13 +119,6 @@ const LONG_MONTHS = [
 ];
 
 const WEEKDAYS = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
-
-const toDayString = (date: Date) =>
-  [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
 
 export const shortTime = (time: string | null) => time?.slice(0, 5) ?? null;
 

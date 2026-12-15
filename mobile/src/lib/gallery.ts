@@ -15,7 +15,7 @@ export const requestSavePermission = async () => {
     if (!granted && !canAskAgain) {
       throw new ApiError(
         0,
-        "Autorisez WeGather à enregistrer des photos dans les réglages du téléphone.",
+        "Autorise WeGather à enregistrer des photos dans les réglages du téléphone.",
       );
     }
   } catch (error) {

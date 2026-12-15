@@ -145,7 +145,7 @@ export default function ReservationFormScreen() {
       !form.location.trim() && "la localisation",
       !form.description.trim() && "une description",
     ].filter(Boolean);
-    if (missing.length > 0) return `Il vous manque : ${missing.join(", ")}`;
+    if (missing.length > 0) return `Il te manque : ${missing.join(", ")}`;
 
     const isInEvent = (day: string) =>
       day >= event.event_date_start && day <= event.event_date_end;
@@ -217,7 +217,7 @@ export default function ReservationFormScreen() {
       setErrorMessage(
         saveError instanceof ApiError
           ? saveError.message
-          : "Une erreur est survenue, veuillez réessayer.",
+          : "Une erreur est survenue, réessaie.",
       );
       setIsSaving(false);
     }
@@ -356,7 +356,7 @@ export default function ReservationFormScreen() {
             style={[styles.input, styles.textArea]}
             value={form.description}
             onChangeText={(value) => update("description", value)}
-            placeholder="Décrivez votre réservation..."
+            placeholder="Décris ta réservation..."
             placeholderTextColor="#aaa"
             maxLength={TEXT_MAX_LENGTH}
             autoCapitalize="sentences"

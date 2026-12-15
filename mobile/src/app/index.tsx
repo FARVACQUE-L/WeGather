@@ -37,7 +37,7 @@ const FILTERS: { value: EventFilter; label: string }[] = [
 const EMPTY_MESSAGES: Record<EventFilter, string> = {
   ongoing: "Aucun événement en cours.",
   finished: "Aucun événement terminé.",
-  all: "Vous n'avez aucun événement pour le moment.",
+  all: "Tu n'as aucun événement pour le moment.",
 };
 
 export default function EventsScreen() {

@@ -378,7 +378,7 @@ export default function ReservationsScreen() {
               Aucune réservation pour cet événement.
             </Text>
             <Text style={styles.emptyText}>
-              Ajoutez votre première réservation avec le bouton +.
+              Ajoute ta première réservation avec le bouton +.
             </Text>
           </View>
         ) : (

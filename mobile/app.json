@@ -2,7 +2,7 @@
   "expo": {
     "name": "WeGather",
     "slug": "wegather",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "wegather",
@@ -40,23 +40,23 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "WeGather accède à vos photos pour illustrer vos réservations et la galerie de vos événements.",
-          "cameraPermission": "WeGather utilise l'appareil photo pour envoyer des photos dans la messagerie de vos événements.",
-          "microphonePermission": false
+          "photosPermission": "WeGather accède à tes photos pour illustrer tes réservations et la galerie de tes événements.",
+          "cameraPermission": "WeGather utilise l'appareil photo pour envoyer des photos dans la messagerie de tes événements.",
+          "microphonePermission": "WeGather utilise le micro pour enregistrer des messages vocaux dans la messagerie de tes événements."
         }
       ],
       [
         "expo-media-library",
         {
-          "photosPermission": "WeGather accède à vos photos pour illustrer vos réservations et la galerie de vos événements.",
-          "savePhotosPermission": "WeGather enregistre les photos de vos événements dans votre photothèque.",
+          "photosPermission": "WeGather accède à tes photos pour illustrer tes réservations et la galerie de tes événements.",
+          "savePhotosPermission": "WeGather enregistre les photos de tes événements dans ta photothèque.",
           "granularPermissions": []
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "WeGather utilise le micro pour enregistrer des messages vocaux dans la messagerie de vos événements.",
+          "microphonePermission": "WeGather utilise le micro pour enregistrer des messages vocaux dans la messagerie de tes événements.",
           "enableBackgroundPlayback": false
         }
       ]

@@ -159,7 +159,7 @@ export default function GalleryScreen() {
     if (limit !== null && photos && photos.length >= limit) {
       Alert.alert(
         "Limite atteinte",
-        `La galerie est limitée à ${limit} photos. Supprimez-en une pour en ajouter une autre.`,
+        `La galerie est limitée à ${limit} photos. Supprimes-en une pour en ajouter une autre.`,
       );
       return;
     }
@@ -290,7 +290,7 @@ export default function GalleryScreen() {
       failed === 0 ? "Photos enregistrées" : "Enregistrement incomplet",
       failed === 0
         ? `${saved} photo${saved > 1 ? "s" : ""} ajoutée${saved > 1 ? "s" : ""} à la photothèque du téléphone.`
-        : `${saved} photo${saved > 1 ? "s" : ""} sur ${list.length} enregistrée${saved > 1 ? "s" : ""}. Réessayez pour les autres.`,
+        : `${saved} photo${saved > 1 ? "s" : ""} sur ${list.length} enregistrée${saved > 1 ? "s" : ""}. Réessaie pour les autres.`,
     );
   };
 
@@ -409,8 +409,8 @@ export default function GalleryScreen() {
               Aucune photo dans cet événement.
             </Text>
             <Text style={styles.emptyText}>
-              Partagez vos meilleurs souvenirs en ajoutant la première photo
-              avec le bouton en haut à droite.
+              Partage tes meilleurs souvenirs en ajoutant la première photo avec
+              le bouton en haut à droite.
             </Text>
           </View>
         }
@@ -421,7 +421,10 @@ export default function GalleryScreen() {
               <Pressable
                 onPress={() => setViewerIndex(index)}
                 onLongPress={canManage(item) ? () => openMenu(item) : undefined}
-                style={({ pressed }) => pressed && styles.pressed}
+                style={({ pressed }) => [
+                  styles.tilePhoto,
+                  pressed && styles.pressed,
+                ]}
                 accessibilityRole="imagebutton"
                 accessibilityLabel={
                   item.gallery_description ?? "Photo de l'événement"
@@ -552,13 +555,15 @@ const styles = StyleSheet.create({
   },
   tile: {
     borderRadius: 14,
-    overflow: "hidden",
     backgroundColor: colors.neutral,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    ...buttonShadow,
+  },
+  // Coins arrondis de la photo ici : un overflow sur la tuile couperait
+  // son ombre.
+  tilePhoto: {
+    overflow: "hidden",
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
   },
   tileFooter: {
     flexDirection: "row",
