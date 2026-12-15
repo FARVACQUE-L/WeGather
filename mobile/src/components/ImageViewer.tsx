@@ -1,15 +1,16 @@
-import { Image } from "expo-image";
 import { X } from "lucide-react-native";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ZoomableImage } from "@/components/ZoomableImage";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { formatHour } from "@/lib/chat";
 import { imageUrl } from "@/lib/imageUrl";
 import type { Message } from "@/types/message";
 
-// Photo d'un message de la messagerie, ouverte en plein écran, avec son
-// auteur et l'heure d'envoi en bas.
+// Photo d'un message de la messagerie, ouverte en plein écran (zoom à deux
+// doigts), avec son auteur et l'heure d'envoi en bas.
 export function ImageViewer({
   message,
   onClose,
@@ -28,15 +29,16 @@ export function ImageViewer({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.viewer}>
-        {image && (
-          <Image
-            source={image}
-            style={styles.image}
-            contentFit="contain"
-            transition={200}
+      {/* Une Modal est hors de l'arbre principal : les gestes du zoom ont
+          besoin de leur propre racine. */}
+      <GestureHandlerRootView style={styles.viewer}>
+        {image && message && (
+          // Nouvelle photo : le zoom repart de zéro.
+          <ZoomableImage
+            key={message.message_id}
+            uri={image}
             accessibilityLabel={
-              message?.message_text || "Photo envoyée dans la messagerie"
+              message.message_text || "Photo envoyée dans la messagerie"
             }
           />
         )}
@@ -69,7 +71,7 @@ export function ImageViewer({
             )}
           </SafeAreaView>
         )}
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -78,9 +80,6 @@ const styles = StyleSheet.create({
   viewer: {
     flex: 1,
     backgroundColor: "#000",
-  },
-  image: {
-    flex: 1,
   },
   top: {
     position: "absolute",
