@@ -10,6 +10,9 @@ export class ApiError extends Error {
   }
 }
 
+// Réponse du serveur (middleware/auth.ts) quand le compte a été banni.
+const SUSPENDED_MESSAGE = "Votre compte est suspendu";
+
 let authToken: string | null = null;
 let onUnauthorized: (() => void) | null = null;
 
@@ -17,7 +20,8 @@ export const setAuthToken = (token: string | null) => {
   authToken = token;
 };
 
-// Appelé quand le serveur refuse le token (expiré, mot de passe changé) :
+// Appelé quand le serveur refuse le token (expiré, mot de passe changé,
+// compte suspendu) :
 // la session est alors fermée dans l'app.
 export const setUnauthorizedHandler = (handler: (() => void) | null) => {
   onUnauthorized = handler;
@@ -62,11 +66,14 @@ export const api = async <T>(
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    // 403 n'est pas pris en compte : il signale aussi un simple refus
-    // (ex. événement dont on n'est pas membre) sans que la session soit morte.
-    // Un 401 sur un ancien token (remplacé depuis par un changement de mot
+    // Un 403 signale le plus souvent un simple refus (ex. événement dont on
+    // n'est pas membre) : seule la suspension du compte ferme la session.
+    // Un refus sur un ancien token (remplacé depuis par un changement de mot
     // de passe) ne doit pas fermer la session actuelle.
-    if (response.status === 401 && sentToken && sentToken === authToken) {
+    const isSessionDead =
+      response.status === 401 ||
+      (response.status === 403 && data.message === SUSPENDED_MESSAGE);
+    if (isSessionDead && sentToken && sentToken === authToken) {
       onUnauthorized?.();
     }
     throw new ApiError(
