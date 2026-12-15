@@ -103,10 +103,10 @@ export default function LoginScreen() {
                 style={styles.heroOverlay}
               >
                 <Text style={styles.heroTitle}>
-                  Facilitez vos prochains événements.
+                  Facilite tes prochains événements.
                 </Text>
                 <Text style={styles.heroText}>
-                  WeGather vous propose une expérience utilisateur simple et
+                  WeGather te propose une expérience utilisateur simple et
                   efficace.
                 </Text>
               </LinearGradient>
@@ -115,13 +115,13 @@ export default function LoginScreen() {
             <View style={styles.form}>
               <Text style={styles.title}>Bienvenue</Text>
               <Text style={styles.subtitle}>
-                Connectez-vous à votre tableau de bord.
+                Connecte-toi à ton tableau de bord.
               </Text>
 
               <Text style={styles.label}>Email</Text>
               <TextInput
                 style={[styles.input, focused === "email" && styles.inputFocus]}
-                placeholder="Entrez votre email"
+                placeholder="Entre ton email"
                 placeholderTextColor="#aaa"
                 value={email}
                 onChangeText={setEmail}
@@ -152,7 +152,7 @@ export default function LoginScreen() {
                     styles.passwordInput,
                     focused === "password" && styles.inputFocus,
                   ]}
-                  placeholder="Entrez votre mot de passe"
+                  placeholder="Entre ton mot de passe"
                   placeholderTextColor="#aaa"
                   value={password}
                   onChangeText={setPassword}

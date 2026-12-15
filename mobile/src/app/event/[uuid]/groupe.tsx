@@ -249,7 +249,7 @@ function MemberRow({
       )}
       <Text style={styles.memberName} numberOfLines={1}>
         {member.user_username}
-        {isMe && <Text style={styles.memberMe}> (vous)</Text>}
+        {isMe && <Text style={styles.memberMe}> (toi)</Text>}
       </Text>
       {isHost && (
         <View style={styles.hostBadge}>

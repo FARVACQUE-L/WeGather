@@ -51,7 +51,7 @@ export const documentPart = (file: File) => {
   }
   const type = readType(file);
   if (!type) {
-    throw new ApiError(400, "Ajoutez un fichier PDF ou une image.");
+    throw new ApiError(400, "Ajoute un fichier PDF ou une image.");
   }
 
   return {

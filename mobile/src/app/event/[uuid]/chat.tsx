@@ -521,7 +521,7 @@ export default function ChatScreen() {
           // ListEmptyComponent (à l'envers et en miroir sur Android).
           <View style={styles.centered}>
             <Text style={styles.stateText}>
-              Aucun message pour le moment. Lancez la conversation !
+              Aucun message pour le moment. Lance la conversation !
             </Text>
           </View>
         ) : (

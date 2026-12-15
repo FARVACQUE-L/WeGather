@@ -20,7 +20,7 @@ export default function EventFormScreen() {
     } catch (error) {
       return error instanceof ApiError
         ? error.message
-        : "Une erreur est survenue, veuillez réessayer.";
+        : "Une erreur est survenue, réessaie.";
     }
   };
 

@@ -193,7 +193,7 @@ export default function DashboardScreen() {
 
           {hasError && (
             <Text style={styles.error}>
-              Certaines informations n'ont pas pu être chargées. Tirez vers le
+              Certaines informations n'ont pas pu être chargées. Tire vers le
               bas pour réessayer.
             </Text>
           )}

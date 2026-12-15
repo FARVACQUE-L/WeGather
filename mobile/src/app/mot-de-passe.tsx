@@ -72,7 +72,7 @@ export default function ChangePasswordScreen() {
       setErrorMessage(
         error instanceof ApiError
           ? error.message
-          : "Une erreur est survenue, veuillez réessayer.",
+          : "Une erreur est survenue, réessaie.",
       );
       setIsSaving(false);
     }
@@ -129,7 +129,7 @@ export default function ChangePasswordScreen() {
           </View>
 
           <PasswordField
-            label="Confirmez le mot de passe"
+            label="Confirme le mot de passe"
             value={confirmation}
             onChangeText={update(setConfirmation)}
             editable={!isSaving}

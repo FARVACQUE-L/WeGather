@@ -108,7 +108,7 @@ export function EventForm({
       !form.location.trim() && "le lieu",
       !form.description.trim() && "la description",
     ].filter(Boolean);
-    if (missing.length > 0) return `Il vous manque : ${missing.join(", ")}`;
+    if (missing.length > 0) return `Il te manque : ${missing.join(", ")}`;
 
     // Les jours "AAAA-MM-JJ" se comparent comme du texte.
     if (form.dateEnd < form.dateStart) {
@@ -169,7 +169,7 @@ export function EventForm({
           contentContainerStyle={styles.body}
           keyboardShouldPersistTaps="handled"
         >
-          <Label text="Nom de votre événement" />
+          <Label text="Nom de ton événement" />
           <TextInput
             style={styles.input}
             value={form.name}
@@ -178,7 +178,7 @@ export function EventForm({
             placeholderTextColor="#aaa"
             maxLength={NAME_MAX_LENGTH}
             autoCapitalize="sentences"
-            accessibilityLabel="Nom de votre événement"
+            accessibilityLabel="Nom de ton événement"
           />
 
           <Label text="Dates de début et de fin" />
@@ -218,7 +218,7 @@ export function EventForm({
             style={[styles.input, styles.textArea]}
             value={form.description}
             onChangeText={(value) => update("description", value)}
-            placeholder="Décrivez votre événement..."
+            placeholder="Décris ton événement..."
             placeholderTextColor="#aaa"
             maxLength={DESCRIPTION_MAX_LENGTH}
             autoCapitalize="sentences"
