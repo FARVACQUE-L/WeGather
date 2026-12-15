@@ -43,7 +43,9 @@ export function ZoomableImage({
   // La photo agrandie ne sort pas de l'écran plus que nécessaire.
   const clampTranslation = (value: number, size: number, zoom: number) => {
     "worklet";
-    const limit = (size * (zoom - 1)) / 2;
+    // Sous la taille normale (pincement à moins de 1), la photo reste
+    // centrée : la limite ne doit pas devenir négative.
+    const limit = Math.max(0, (size * (zoom - 1)) / 2);
     return clamp(value, -limit, limit);
   };
 

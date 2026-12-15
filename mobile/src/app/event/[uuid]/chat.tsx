@@ -225,6 +225,24 @@ export default function ChatScreen() {
     };
   }, [user?.id, loadMessages, markAsRead]);
 
+  // Message supprimé (par son auteur ou l'hôte, ici ou sur le site) : son
+  // menu, sa photo en grand, la réponse ou la modification en cours se
+  // ferment au lieu de viser un message qui n'existe plus.
+  useEffect(() => {
+    if (!messages) return;
+    const ids = new Set(messages.map((message) => message.message_id));
+    const isGone = (message: Message | null) =>
+      message !== null && !ids.has(message.message_id);
+
+    if (isGone(menuMessage)) setMenuMessage(null);
+    if (isGone(viewerMessage)) setViewerMessage(null);
+    if (isGone(replyTo)) setReplyTo(null);
+    if (isGone(editing)) {
+      setEditing(null);
+      setDraft("");
+    }
+  }, [messages, menuMessage, viewerMessage, replyTo, editing]);
+
   const items = useMemo(
     () => (messages ? buildChatItems(messages) : []),
     [messages],
@@ -475,8 +493,6 @@ export default function ChatScreen() {
                     (item) => item.message_id !== message.message_id,
                   ) ?? null,
               );
-              if (replyTo?.message_id === message.message_id) setReplyTo(null);
-              if (editing?.message_id === message.message_id) cancelCompose();
             } catch (error) {
               Alert.alert(
                 "Le message n'a pas été supprimé",
@@ -488,6 +504,24 @@ export default function ChatScreen() {
       ],
     );
   };
+
+  // Écran quitté pendant un enregistrement : le vocal est abandonné et le
+  // téléphone sort du mode enregistrement (sinon, sur iPhone, le son
+  // continuerait de sortir par l'écouteur).
+  useEffect(
+    () => () => {
+      if (!isRecordingRef.current) return;
+      isRecordingRef.current = false;
+      let uri: string | null = null;
+      try {
+        uri = recorder.uri;
+        recorder.stop().catch(() => {});
+      } catch {}
+      deleteVoiceFile(uri);
+      setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    },
+    [recorder],
+  );
 
   // Au bout de 5 minutes, le vocal part tout seul.
   const elapsed = isRecording ? recorderState.durationMillis : 0;
