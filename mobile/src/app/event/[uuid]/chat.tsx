@@ -41,6 +41,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
+import { ImageViewer } from "@/components/ImageViewer";
 import { MessageBubble } from "@/components/MessageBubble";
 import { MessageMenu, messageSummary } from "@/components/MessageMenu";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -87,6 +88,8 @@ export default function ChatScreen() {
   const [isPicking, setIsPicking] = useState(false);
   // Menu d'un message (appui long), réponse ou modification en cours.
   const [menuMessage, setMenuMessage] = useState<Message | null>(null);
+  // Message dont la photo est ouverte en plein écran.
+  const [viewerMessage, setViewerMessage] = useState<Message | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -548,6 +551,9 @@ export default function ChatScreen() {
                   onToggleReaction={(emoji) =>
                     toggleReaction(item.message, emoji)
                   }
+                  onOpenImage={() => {
+                    if (!isRecordingRef.current) setViewerMessage(item.message);
+                  }}
                 />
               )
             }
@@ -729,6 +735,11 @@ export default function ChatScreen() {
         onReply={() => menuMessage && startReply(menuMessage)}
         onEdit={() => menuMessage && startEdit(menuMessage)}
         onDelete={() => menuMessage && confirmDelete(menuMessage)}
+      />
+
+      <ImageViewer
+        message={viewerMessage}
+        onClose={() => setViewerMessage(null)}
       />
     </SafeAreaView>
   );
