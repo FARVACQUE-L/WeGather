@@ -421,7 +421,10 @@ export default function GalleryScreen() {
               <Pressable
                 onPress={() => setViewerIndex(index)}
                 onLongPress={canManage(item) ? () => openMenu(item) : undefined}
-                style={({ pressed }) => pressed && styles.pressed}
+                style={({ pressed }) => [
+                  styles.tilePhoto,
+                  pressed && styles.pressed,
+                ]}
                 accessibilityRole="imagebutton"
                 accessibilityLabel={
                   item.gallery_description ?? "Photo de l'événement"
@@ -552,13 +555,15 @@ const styles = StyleSheet.create({
   },
   tile: {
     borderRadius: 14,
-    overflow: "hidden",
     backgroundColor: colors.neutral,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    ...buttonShadow,
+  },
+  // Coins arrondis de la photo ici : un overflow sur la tuile couperait
+  // son ombre.
+  tilePhoto: {
+    overflow: "hidden",
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
   },
   tileFooter: {
     flexDirection: "row",

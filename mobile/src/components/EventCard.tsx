@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { MapPin } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, fonts, spacing } from "@/constants/theme";
+import { buttonShadow, colors, fonts, spacing } from "@/constants/theme";
 import { formatDay, formatMonth } from "@/lib/dates";
 import { imageUrl } from "@/lib/imageUrl";
 import type { EventData } from "@/types/event";
@@ -74,18 +74,18 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     backgroundColor: colors.neutral,
-    overflow: "hidden",
-    elevation: 4,
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
+    ...buttonShadow,
   },
   cardPressed: {
     transform: [{ scale: 0.98 }],
   },
+  // Coins arrondis de l'image ici : un overflow sur la carte couperait
+  // son ombre.
   imageWrapper: {
     height: 192,
+    overflow: "hidden",
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     backgroundColor: "#fbf2ed",
   },
   date: {

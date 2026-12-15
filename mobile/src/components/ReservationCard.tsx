@@ -19,7 +19,7 @@ import {
   View,
 } from "react-native";
 
-import { colors, fonts, spacing } from "@/constants/theme";
+import { buttonShadow, colors, fonts, spacing } from "@/constants/theme";
 import { MAX_DOCUMENTS_PER_RESERVATION } from "@/lib/documents";
 import { imageUrl } from "@/lib/imageUrl";
 import {
@@ -233,19 +233,19 @@ export function ReservationCard({
 const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
-    overflow: "hidden",
     backgroundColor: colors.neutral,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    ...buttonShadow,
   },
   past: {
     opacity: 0.6,
   },
+  // Coins arrondis de la couverture ici : un overflow sur la carte
+  // couperait son ombre.
   cover: {
     height: 130,
+    overflow: "hidden",
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     backgroundColor: "#fbf2ed",
   },
   coverIcon: {

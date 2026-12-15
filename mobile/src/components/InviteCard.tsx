@@ -65,11 +65,7 @@ const styles = StyleSheet.create({
     padding: spacing.md + 4,
     borderRadius: 16,
     backgroundColor: colors.neutral,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    ...buttonShadow,
   },
   label: {
     fontFamily: fonts.regular,
