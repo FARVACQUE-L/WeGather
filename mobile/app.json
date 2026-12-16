@@ -70,6 +70,13 @@
         }
       ],
       "expo-asset",
+      [
+        "expo-navigation-bar",
+        {
+          "style": "dark",
+          "enforceContrast": false
+        }
+      ],
       "expo-image",
       "expo-status-bar"
     ],

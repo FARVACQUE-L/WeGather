@@ -5,6 +5,7 @@ import {
   BeVietnamPro_700Bold_Italic,
   useFonts,
 } from "@expo-google-fonts/be-vietnam-pro";
+import { NavigationBar } from "expo-navigation-bar";
 import * as Notifications from "expo-notifications";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -32,6 +33,8 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="dark" />
+      {/* Boutons Android (retour, accueil…) foncés sur le fond clair. */}
+      <NavigationBar style="dark" />
       <RootNavigator />
     </AuthProvider>
   );
