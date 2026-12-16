@@ -37,6 +37,14 @@
       "expo-font",
       "expo-secure-store",
       "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#f47a22",
+          "defaultChannel": "default"
+        }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-image-picker",
@@ -60,7 +68,8 @@
           "microphonePermission": "WeGather utilise le micro pour enregistrer des messages vocaux dans la messagerie de tes événements.",
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

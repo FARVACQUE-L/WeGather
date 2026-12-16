@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { ApiError, api, setAuthToken, setUnauthorizedHandler } from "@/lib/api";
+import { registerPushToken, unregisterPushToken } from "@/lib/notifications";
 import { connectSocket, disconnectSocket } from "@/lib/socket";
 
 const TOKEN_KEY = "auth_token";
@@ -65,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isRestoring, setIsRestoring] = useState(true);
 
   const logout = useCallback(async () => {
+    unregisterPushToken();
     setAuthToken(null);
     setToken(null);
     setUser(null);
@@ -78,6 +80,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     connectSocket(token);
     return () => disconnectSocket();
   }, [token]);
+
+  // Le téléphone reçoit les notifications du compte connecté. Relancé à
+  // chaque session : le serveur rattache le jeton au dernier compte.
+  const sessionUserId = user?.id;
+  useEffect(() => {
+    if (sessionUserId === undefined) return;
+
+    registerPushToken();
+  }, [sessionUserId]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {

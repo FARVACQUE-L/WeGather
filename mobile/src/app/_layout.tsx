@@ -5,13 +5,15 @@ import {
   BeVietnamPro_700Bold_Italic,
   useFonts,
 } from "@expo-google-fonts/be-vietnam-pro";
+import * as Notifications from "expo-notifications";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { colors } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { openNotification } from "@/lib/notifications";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -37,12 +39,34 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { user, isRestoring } = useAuth();
+  const isLoggedIn = user !== null;
 
   useEffect(() => {
     if (!isRestoring) {
       SplashScreen.hide();
     }
   }, [isRestoring]);
+
+  // Notification touchée, y compris celle qui a lancé l'app : l'écran
+  // s'ouvre une fois la session prête (après connexion si besoin).
+  const lastResponse = Notifications.useLastNotificationResponse();
+  const handledResponseId = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      isRestoring ||
+      !isLoggedIn ||
+      !lastResponse ||
+      lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER
+    ) {
+      return;
+    }
+
+    const id = lastResponse.notification.request.identifier;
+    if (handledResponseId.current === id) return;
+    handledResponseId.current = id;
+    Notifications.clearLastNotificationResponse();
+    openNotification(lastResponse);
+  }, [isRestoring, isLoggedIn, lastResponse]);
 
   if (isRestoring) {
     return null;
