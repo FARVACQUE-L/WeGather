@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 
 import { isEventMember, readMemberEventId } from "../../helper/eventMembership";
+import { notifyUsers } from "../../helper/pushNotifications";
 import { getStatus } from "../../presence";
 import { removeFromEventRoom } from "../../socket";
 import eventRepository from "../event/eventRepository";
@@ -109,19 +110,28 @@ const resolveHostAction = async (
     return null;
   }
 
-  return event.event_id;
+  return event;
 };
 
 const ban: RequestHandler = async (req, res, next) => {
   try {
-    const eventId = await resolveHostAction(req, res);
-    if (eventId === null) return;
+    const event = await resolveHostAction(req, res);
+    if (event === null) return;
 
     const userId = Number(req.params.userId);
-    await eventUserJoiningRepository.ban(eventId, userId);
+    const wasMember = await isEventMember(event.event_id, userId);
+    await eventUserJoiningRepository.ban(event.event_id, userId);
     removeFromEventRoom(userId, req.params.eventUuid);
 
     res.sendStatus(204);
+
+    if (wasMember) {
+      notifyUsers([userId], {
+        title: event.event_name,
+        body: "L'hôte t'a retiré de l'événement.",
+        screen: "home",
+      });
+    }
   } catch (err) {
     next(err);
   }
@@ -129,11 +139,11 @@ const ban: RequestHandler = async (req, res, next) => {
 
 const unban: RequestHandler = async (req, res, next) => {
   try {
-    const eventId = await resolveHostAction(req, res);
-    if (eventId === null) return;
+    const event = await resolveHostAction(req, res);
+    if (event === null) return;
 
     const affectedRows = await eventUserJoiningRepository.unban(
-      eventId,
+      event.event_id,
       Number(req.params.userId),
     );
 

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import type { RequestHandler } from "express";
 import { isEventMember, readMemberEventId } from "../../helper/eventMembership";
 import { getPlanLimits } from "../../helper/planLimits";
+import { excerpt, notifyEventMembers } from "../../helper/pushNotifications";
 import { removeReservationDocument } from "../../helper/removeReservationDocument";
 import { removeUpload } from "../../helper/removeUpload";
 import { LIMITS } from "../../helper/validation";
@@ -234,6 +235,14 @@ const addReservation: RequestHandler = async (req, res, next) => {
     });
 
     res.status(201).json(event);
+
+    notifyEventMembers(
+      eventId,
+      reservation_id_user,
+      "reservations",
+      (author) =>
+        `${author} a ajouté une réservation : ${excerpt(String(reservation_name))}`,
+    );
   } catch (error) {
     next(error);
   }

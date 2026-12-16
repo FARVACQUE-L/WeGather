@@ -21,9 +21,25 @@ class PushTokenRepository {
     );
   }
 
+  async readEventContext(eventId: number, authorId: number) {
+    const [rows] = await databaseClient.query<Rows>(
+      `SELECT
+        event_name,
+        event_uuid,
+        (SELECT user_username FROM user WHERE user_id = ?) AS author_name
+      FROM event
+      WHERE event_id = ?`,
+      [authorId, eventId],
+    );
+
+    return rows[0] as
+      | { event_name: string; event_uuid: string; author_name: string | null }
+      | undefined;
+  }
+
   // Jetons des membres de l'événement qui n'ont pas coupé ses notifications,
   // sans l'auteur de l'action ni les comptes suspendus.
-  async readEventTokens(eventId: number, excludedUserId: number | null) {
+  async readEventTokens(eventId: number, excludedUserId: number) {
     const [rows] = await databaseClient.query<Rows>(
       `SELECT push_token_value
       FROM push_token
@@ -33,7 +49,7 @@ class PushTokenRepository {
         AND euj_muted = 0
         AND user_is_ban = 0
         AND push_token_id_user <> ?`,
-      [eventId, excludedUserId ?? 0],
+      [eventId, excludedUserId],
     );
 
     return rows.map((row) => row.push_token_value as string);

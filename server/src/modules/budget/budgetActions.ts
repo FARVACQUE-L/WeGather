@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express";
 import { isEventMember, readMemberEventId } from "../../helper/eventMembership";
+import { excerpt, notifyEventMembers } from "../../helper/pushNotifications";
 import {
   asPrice,
   asText,
@@ -89,6 +90,18 @@ const create: RequestHandler = async (req, res, next) => {
     );
 
     res.json(budget);
+
+    const amount = price.toLocaleString("fr-FR", {
+      style: "currency",
+      currency: "EUR",
+    });
+    notifyEventMembers(
+      eventId,
+      req.user.id,
+      "budget",
+      (author) =>
+        `${author} a ajouté une dépense : ${excerpt(name)} (${amount})`,
+    );
   } catch (err) {
     next(err);
   }

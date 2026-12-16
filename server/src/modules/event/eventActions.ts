@@ -2,9 +2,14 @@ import fs from "node:fs";
 import type { RequestHandler } from "express";
 import { readMemberEventId } from "../../helper/eventMembership";
 import { getPlanLimits } from "../../helper/planLimits";
+import {
+  notifyEventMembers,
+  notifyUsers,
+} from "../../helper/pushNotifications";
 import { removeReservationDocument } from "../../helper/removeReservationDocument";
 import { removeUpload } from "../../helper/removeUpload";
 import { asText, isDate, isText, LIMITS } from "../../helper/validation";
+import eventUserJoiningRepository from "../event_user_joining/eventUserJoiningRepository";
 import reservationDocumentRepository from "../reservation/reservationDocumentRepository";
 import userRepository from "../user/userRepository";
 import eventRepository from "./eventRepository";
@@ -162,6 +167,13 @@ const join: RequestHandler = async (req, res, next) => {
 
     await eventRepository.joinEvent(event.event_id, user_id);
     res.status(201).json(event);
+
+    notifyEventMembers(
+      event.event_id,
+      user_id,
+      "groupe",
+      (author) => `${author} a rejoint l'événement 👋`,
+    );
   } catch (error: unknown) {
     if ((error as { code?: string })?.code === "ER_DUP_ENTRY") {
       res
@@ -255,11 +267,24 @@ const deleteEvent: RequestHandler = async (req, res, next) => {
     const documentFiles = await reservationDocumentRepository.readFilesByEvent(
       event.event_id,
     );
+    // Les membres sont lus avant la suppression, qui les retire en cascade.
+    const members = await eventUserJoiningRepository.readAll(event.event_id);
     await eventRepository.deleteEvent(event.event_id);
     await Promise.all(images.map(removeUpload));
     await Promise.all(documentFiles.map(removeReservationDocument));
 
     res.sendStatus(204);
+
+    notifyUsers(
+      members
+        .map((member) => member.euj_id_user)
+        .filter((memberId) => memberId !== event.event_id_host),
+      {
+        title: event.event_name,
+        body: "L'hôte a supprimé l'événement.",
+        screen: "home",
+      },
+    );
   } catch (error) {
     next(error);
   }

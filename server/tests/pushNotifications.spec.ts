@@ -9,7 +9,11 @@ import express from "express";
 import supertest from "supertest";
 
 import { encodeJWT, passwordFingerprint } from "../src/helper/jwtHelper";
-import { sendPush } from "../src/helper/pushNotifications";
+import {
+  excerpt,
+  notifyEventMembers,
+  sendPush,
+} from "../src/helper/pushNotifications";
 import eventRepository from "../src/modules/event/eventRepository";
 import eventUserJoiningRepository from "../src/modules/event_user_joining/eventUserJoiningRepository";
 import eventUserJoiningRoutes from "../src/modules/event_user_joining/eventUserJoiningRoutes";
@@ -226,5 +230,42 @@ describe("envoi via Expo", () => {
     await sendPush([], notification);
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("notification d'un événement", () => {
+  it("titre = nom de l'événement, texte avec le pseudo de l'auteur, sans l'auteur", async () => {
+    jest.spyOn(pushTokenRepository, "readEventContext").mockResolvedValue({
+      event_name: "Anniversaire",
+      event_uuid: "event-uuid",
+      author_name: "alice",
+    });
+    const readEventTokens = jest
+      .spyOn(pushTokenRepository, "readEventTokens")
+      .mockResolvedValue(["ExponentPushToken[bob]"]);
+    const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [{ status: "ok" }] }),
+    } as never);
+    jest.spyOn(pushTokenRepository, "remove").mockResolvedValue(undefined);
+
+    notifyEventMembers(42, 1, "budget", (author) => `${author} a payé`);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(readEventTokens).toHaveBeenCalledWith(42, 1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual([
+      expect.objectContaining({
+        to: "ExponentPushToken[bob]",
+        title: "Anniversaire",
+        body: "alice a payé",
+        data: { eventUuid: "event-uuid", screen: "budget" },
+      }),
+    ]);
+  });
+
+  it("raccourcit les textes trop longs", () => {
+    expect(excerpt("court")).toBe("court");
+    expect(excerpt("a".repeat(200))).toHaveLength(120);
+    expect(excerpt("a".repeat(200)).endsWith("…")).toBe(true);
   });
 });

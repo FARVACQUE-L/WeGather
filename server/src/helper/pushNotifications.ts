@@ -86,16 +86,35 @@ const runInBackground = (task: () => Promise<void>) => {
   });
 };
 
+// Notifie les membres d'un événement d'une action d'un autre membre :
+// le titre est le nom de l'événement, le texte est construit avec le pseudo
+// actuel de l'auteur, qui ne reçoit pas la notification.
 export const notifyEventMembers = (
   eventId: number,
-  authorId: number | null,
-  notification: PushNotification,
+  authorId: number,
+  screen: PushScreen,
+  body: (authorName: string) => string,
 ) => {
   runInBackground(async () => {
+    const context = await pushTokenRepository.readEventContext(
+      eventId,
+      authorId,
+    );
+    if (!context) return;
+
     const tokens = await pushTokenRepository.readEventTokens(eventId, authorId);
-    await sendPush(tokens, notification);
+    await sendPush(tokens, {
+      title: context.event_name,
+      body: body(context.author_name ?? "Quelqu'un"),
+      eventUuid: context.event_uuid,
+      screen,
+    });
   });
 };
+
+// Raccourcit un texte trop long pour tenir dans une notification.
+export const excerpt = (text: string, max = 120) =>
+  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 
 export const notifyUsers = (
   userIds: number[],
