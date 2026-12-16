@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "fr.wegather.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#f47a22",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
