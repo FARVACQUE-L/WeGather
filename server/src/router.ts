@@ -6,6 +6,7 @@ import eventRoutes from "./modules/event/eventRoutes";
 import eventUserJoiningRoutes from "./modules/event_user_joining/eventUserJoiningRoutes";
 import galleryRoutes from "./modules/gallery/galleryRoutes";
 import messageRoutes from "./modules/message/messageRoutes";
+import pushTokenRoutes from "./modules/push_token/pushTokenRoutes";
 import reportBugRoutes from "./modules/report_bug/reportBugRoutes";
 import reportEventRoutes from "./modules/report_event/reportEventRoutes";
 import reportUserRoutes from "./modules/report_user/reportUserRoutes";
@@ -28,5 +29,6 @@ router.use(eventUserJoiningRoutes);
 router.use(adminRoutes);
 router.use(budgetRoutes);
 router.use(contactRoutes);
+router.use(pushTokenRoutes);
 
 export default router;

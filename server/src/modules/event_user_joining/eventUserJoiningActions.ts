@@ -187,6 +187,38 @@ const leave: RequestHandler = async (req, res, next) => {
   }
 };
 
+// Notifications push coupées ou non par le membre pour cet événement.
+const readNotifications: RequestHandler = async (req, res, next) => {
+  try {
+    const eventId = await readMemberEventId(req, res, req.params.eventUuid);
+    if (!eventId || !req.user) return;
+
+    res.json({
+      muted: await eventUserJoiningRepository.readMuted(eventId, req.user.id),
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const editNotifications: RequestHandler = async (req, res, next) => {
+  try {
+    const eventId = await readMemberEventId(req, res, req.params.eventUuid);
+    if (!eventId || !req.user) return;
+
+    const { muted } = req.body ?? {};
+    if (typeof muted !== "boolean") {
+      res.status(400).json({ message: "Valeur invalide." });
+      return;
+    }
+
+    await eventUserJoiningRepository.setMuted(eventId, req.user.id, muted);
+    res.json({ muted });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export default {
   browse,
   browseUserEvent,
@@ -194,4 +226,6 @@ export default {
   ban,
   unban,
   leave,
+  readNotifications,
+  editNotifications,
 };

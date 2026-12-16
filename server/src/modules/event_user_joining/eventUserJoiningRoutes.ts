@@ -37,5 +37,15 @@ eventUserJoiningRoutes.delete(
   authorization,
   eventUserJoiningActions.leave,
 );
+eventUserJoiningRoutes.get(
+  "/api/events/:eventUuid/notifications",
+  authorization,
+  eventUserJoiningActions.readNotifications,
+);
+eventUserJoiningRoutes.put(
+  "/api/events/:eventUuid/notifications",
+  authorization,
+  eventUserJoiningActions.editNotifications,
+);
 
 export default eventUserJoiningRoutes;
