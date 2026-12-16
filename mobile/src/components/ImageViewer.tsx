@@ -1,3 +1,4 @@
+import { NavigationBar } from "expo-navigation-bar";
 import { X } from "lucide-react-native";
 import { Modal, Pressable, StyleSheet, Text } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -27,8 +28,13 @@ export function ImageViewer({
       transparent
       animationType="fade"
       statusBarTranslucent
+      // Le fond noir passe sous les boutons Android (retour, accueil…).
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
+      {/* Boutons Android clairs sur le noir, le temps de l'aperçu : les
+          boutons foncés du reste de l'app reviennent à la fermeture. */}
+      <NavigationBar style="light" />
       {/* Une Modal est hors de l'arbre principal : les gestes du zoom ont
           besoin de leur propre racine. */}
       <GestureHandlerRootView style={styles.viewer}>

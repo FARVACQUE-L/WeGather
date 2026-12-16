@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { NavigationBar } from "expo-navigation-bar";
 import { Check, Download, Heart, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
@@ -70,8 +71,12 @@ export function PhotoViewer({
       transparent
       animationType="fade"
       statusBarTranslucent
+      // Le fond noir passe sous les boutons Android (retour, accueil…).
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
+      {/* Boutons Android clairs sur le noir, le temps de l'aperçu. */}
+      <NavigationBar style="light" />
       <View style={styles.viewer}>
         {startIndex !== null && (
           <FlatList
