@@ -1,3 +1,4 @@
+import { StatusBar } from "expo-status-bar";
 import { X } from "lucide-react-native";
 import { Modal, Pressable, StyleSheet, Text } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -7,7 +8,7 @@ import { ZoomableImage } from "@/components/ZoomableImage";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { formatHour } from "@/lib/chat";
 import { imageUrl } from "@/lib/imageUrl";
-import { SystemStatusBar, useViewerNavigationBar } from "@/lib/systemBars";
+import { useViewerNavigationBar } from "@/lib/systemBars";
 import type { Message } from "@/types/message";
 
 // Photo d'un message de la messagerie, ouverte en plein écran (zoom à deux
@@ -35,7 +36,7 @@ export function ImageViewer({
       onRequestClose={onClose}
     >
       {/* Heure, batterie… en blanc sur le noir, le temps de l'aperçu. */}
-      <SystemStatusBar style="light" />
+      <StatusBar style="light" />
       {/* Une Modal est hors de l'arbre principal : les gestes du zoom ont
           besoin de leur propre racine. */}
       <GestureHandlerRootView style={styles.viewer}>

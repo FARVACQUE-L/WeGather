@@ -8,12 +8,13 @@ import {
 import * as Notifications from "expo-notifications";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
 
 import { colors } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { openNotification } from "@/lib/notifications";
-import { SystemStatusBar, useNavigationBarStyle } from "@/lib/systemBars";
+import { startNavigationBarGuard } from "@/lib/systemBars";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -31,7 +32,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <SystemStatusBar style="dark" />
+      <StatusBar style="dark" />
       <RootNavigator />
     </AuthProvider>
   );
@@ -40,7 +41,10 @@ export default function RootLayout() {
 function RootNavigator() {
   const { user, isRestoring } = useAuth();
   const isLoggedIn = user !== null;
-  useNavigationBarStyle();
+
+  useEffect(() => {
+    startNavigationBarGuard();
+  }, []);
 
   useEffect(() => {
     if (!isRestoring) {

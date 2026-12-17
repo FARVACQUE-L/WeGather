@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import { Check, Download, Heart, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
@@ -15,7 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { colors, fonts, spacing } from "@/constants/theme";
 import { imageUrl } from "@/lib/imageUrl";
-import { SystemStatusBar, useViewerNavigationBar } from "@/lib/systemBars";
+import { useViewerNavigationBar } from "@/lib/systemBars";
 import type { Photo } from "@/types/gallery";
 
 // Aperçu plein écran de la galerie : on glisse pour passer d'une photo
@@ -79,7 +80,7 @@ export function PhotoViewer({
       onRequestClose={onClose}
     >
       {/* Heure, batterie… en blanc sur le noir, le temps de l'aperçu. */}
-      <SystemStatusBar style="light" />
+      <StatusBar style="light" />
       <View style={styles.viewer}>
         {startIndex !== null && (
           <FlatList

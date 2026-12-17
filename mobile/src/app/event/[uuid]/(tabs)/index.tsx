@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import {
   Book,
   CalendarClock,
@@ -41,7 +42,6 @@ import {
 } from "@/lib/dates";
 import { imageUrl } from "@/lib/imageUrl";
 import { initials, initialsColor, readTypeInfo } from "@/lib/reservations";
-import { SystemStatusBar } from "@/lib/systemBars";
 import type {
   GalleryPhoto,
   MemberSpending,
@@ -139,7 +139,7 @@ export default function DashboardScreen() {
 
   return (
     <View style={styles.container}>
-      {isFocused && <SystemStatusBar style="light" />}
+      {isFocused && <StatusBar style="light" />}
       <ScrollView
         contentContainerStyle={styles.scroll}
         refreshControl={
