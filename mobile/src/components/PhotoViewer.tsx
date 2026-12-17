@@ -1,5 +1,4 @@
 import { Image } from "expo-image";
-import { NavigationBar } from "expo-navigation-bar";
 import { Check, Download, Heart, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import {
@@ -16,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { colors, fonts, spacing } from "@/constants/theme";
 import { imageUrl } from "@/lib/imageUrl";
+import { SystemStatusBar, useViewerNavigationBar } from "@/lib/systemBars";
 import type { Photo } from "@/types/gallery";
 
 // Aperçu plein écran de la galerie : on glisse pour passer d'une photo
@@ -55,6 +55,9 @@ export function PhotoViewer({
   const isLiked = current ? likedIds.has(current.gallery_id) : false;
   const isSaved = current ? savedIds.has(current.gallery_id) : false;
 
+  const isOpen = startIndex !== null && photos.length > 0;
+  useViewerNavigationBar(isOpen);
+
   const save = async () => {
     if (!current || savingId !== null) return;
     setSavingId(current.gallery_id);
@@ -67,7 +70,7 @@ export function PhotoViewer({
 
   return (
     <Modal
-      visible={startIndex !== null && photos.length > 0}
+      visible={isOpen}
       transparent
       animationType="fade"
       statusBarTranslucent
@@ -75,8 +78,8 @@ export function PhotoViewer({
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      {/* Boutons Android clairs sur le noir, le temps de l'aperçu. */}
-      <NavigationBar style="light" />
+      {/* Heure, batterie… en blanc sur le noir, le temps de l'aperçu. */}
+      <SystemStatusBar style="light" />
       <View style={styles.viewer}>
         {startIndex !== null && (
           <FlatList
