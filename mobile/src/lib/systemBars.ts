@@ -1,6 +1,10 @@
+import { usePathname } from "expo-router";
 import { useEffect } from "react";
 
-import { setNavigationBarButtonsDark } from "../../modules/system-bars";
+import {
+  getSystemBarsDebugState,
+  setNavigationBarButtonsDark,
+} from "../../modules/system-bars";
 
 // Boutons Android (retour, accueil…) : foncés sur le fond clair de l'app,
 // clairs dans les visionneuses photo au fond noir. Le module natif
@@ -12,6 +16,21 @@ let openViewers = 0;
 // À appeler une fois au démarrage : installe la garde, boutons foncés.
 export const startNavigationBarGuard = () => {
   setNavigationBarButtonsDark(openViewers === 0);
+};
+
+// Diagnostic temporaire (mode développement) : affiche dans le terminal
+// Metro l'état réel des barres système après chaque changement d'écran.
+export const useSystemBarsDebug = () => {
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!__DEV__) return;
+    const timer = setTimeout(async () => {
+      const state = await getSystemBarsDebugState().catch(() => null);
+      console.log("[barres système]", pathname, JSON.stringify(state));
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [pathname]);
 };
 
 // Boutons clairs tant que la visionneuse est ouverte.

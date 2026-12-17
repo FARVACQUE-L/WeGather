@@ -1,5 +1,6 @@
 package fr.wegather.systembars
 
+import android.graphics.Color
 import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
@@ -21,10 +22,28 @@ import java.util.WeakHashMap
 // (systemUiVisibility, jusqu'à Android 11) ou la nouvelle
 // (WindowInsetsController). Au lieu de courir après chacun, une garde vérifie
 // avant chaque image dessinée que les boutons ont la bonne couleur et la
-// remet sinon. La vérification ne fait que lire deux entiers.
+// remet sinon. La vérification ne fait que lire quelques entiers.
+//
+// Certaines surcouches (MIUI…) choisissent elles-mêmes la couleur des boutons
+// quand la barre est entièrement transparente. Jusqu'à Android 14, la barre
+// reçoit donc un fond presque opaque de la couleur de l'app (comme le fait
+// Android pour garantir le contraste), et redevient transparente dans les
+// visionneuses. À partir d'Android 15, cette couleur est ignorée.
+
+private const val SDK_IGNORES_NAVIGATION_BAR_COLOR = 35
+
+// Fond de l'app (#fff8f5) à 90 % d'opacité.
+private val LIGHT_NAVIGATION_BAR_COLOR = Color.argb(0xe6, 0xff, 0xf8, 0xf5)
+
+private fun navigationBarColorFor(dark: Boolean) = if (dark) LIGHT_NAVIGATION_BAR_COLOR else Color.TRANSPARENT
 
 @Suppress("DEPRECATION")
 private fun Window.hasNavigationBarButtonsDark(dark: Boolean): Boolean {
+  if (Build.VERSION.SDK_INT < SDK_IGNORES_NAVIGATION_BAR_COLOR &&
+    navigationBarColor != navigationBarColorFor(dark)
+  ) {
+    return false
+  }
   if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
     val legacyDark = (decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) != 0
     if (legacyDark != dark) return false
@@ -45,6 +64,9 @@ private fun Window.setNavigationBarButtonsDark(dark: Boolean) {
   }
   if (hasNavigationBarButtonsDark(dark)) return
 
+  if (Build.VERSION.SDK_INT < SDK_IGNORES_NAVIGATION_BAR_COLOR) {
+    navigationBarColor = navigationBarColorFor(dark)
+  }
   if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
     val flags = decorView.systemUiVisibility
     decorView.systemUiVisibility =
@@ -55,6 +77,21 @@ private fun Window.setNavigationBarButtonsDark(dark: Boolean) {
       }
   }
   WindowInsetsControllerCompat(this, decorView).isAppearanceLightNavigationBars = dark
+}
+
+@Suppress("DEPRECATION")
+private fun Window.debugState(): Map<String, Any?> {
+  val flags = decorView.systemUiVisibility
+  val appearance =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) insetsController?.systemBarsAppearance else null
+  return mapOf(
+    "sdk" to Build.VERSION.SDK_INT,
+    "legacyLightNavigationBar" to ((flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) != 0),
+    "legacyLightStatusBar" to ((flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) != 0),
+    "appearance" to appearance,
+    "navigationBarColor" to String.format("#%08X", navigationBarColor),
+    "buttonsDark" to SystemBarsModule.buttonsDarkForDebug,
+  )
 }
 
 class SystemBarsModule : Module(), ExtraWindowEventListener {
@@ -80,6 +117,11 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
       appContext.currentActivity?.window?.let { guard(it) }
       guards.keys.toList().forEach { it.setNavigationBarButtonsDark(dark) }
     }.runOnQueue(Queues.MAIN)
+
+    // Diagnostic (mode développement) : état réel de la fenêtre de l'app.
+    AsyncFunction("getDebugState") {
+      appContext.currentActivity?.window?.debugState()
+    }.runOnQueue(Queues.MAIN)
   }
 
   // Fenêtres des Modal (visionneuses photo, formulaires…).
@@ -95,6 +137,7 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
 
   companion object {
     private var buttonsDark = true
+    internal val buttonsDarkForDebug get() = buttonsDark
     private val guards = WeakHashMap<Window, ViewTreeObserver.OnPreDrawListener>()
 
     private fun guard(window: Window) {

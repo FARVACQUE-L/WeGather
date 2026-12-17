@@ -14,7 +14,7 @@ import { useEffect, useRef } from "react";
 import { colors } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { openNotification } from "@/lib/notifications";
-import { startNavigationBarGuard } from "@/lib/systemBars";
+import { startNavigationBarGuard, useSystemBarsDebug } from "@/lib/systemBars";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -45,6 +45,7 @@ function RootNavigator() {
   useEffect(() => {
     startNavigationBarGuard();
   }, []);
+  useSystemBarsDebug();
 
   useEffect(() => {
     if (!isRestoring) {

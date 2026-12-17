@@ -5,6 +5,7 @@ import { Platform } from "react-native";
 // et des builds qui ne le contiennent pas encore : les appels sont ignorés.
 const SystemBars = requireOptionalNativeModule<{
   setNavigationBarButtonsDark: (dark: boolean) => Promise<void>;
+  getDebugState: () => Promise<Record<string, unknown> | null>;
 }>("WeGatherSystemBars");
 
 if (__DEV__ && Platform.OS === "android" && !SystemBars) {
@@ -16,3 +17,7 @@ if (__DEV__ && Platform.OS === "android" && !SystemBars) {
 export const setNavigationBarButtonsDark = (dark: boolean) => {
   SystemBars?.setNavigationBarButtonsDark(dark).catch(() => {});
 };
+
+// Diagnostic : état réel des barres système de la fenêtre de l'app.
+export const getSystemBarsDebugState = async () =>
+  (await SystemBars?.getDebugState()) ?? null;
