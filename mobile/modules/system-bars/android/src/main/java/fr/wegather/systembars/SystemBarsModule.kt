@@ -8,6 +8,7 @@ import android.view.Window
 import android.view.WindowInsetsController
 import androidx.core.view.WindowInsetsControllerCompat
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.interfaces.ExtraWindowEventListener
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
@@ -17,57 +18,50 @@ import java.util.WeakHashMap
 
 // Couleur des boutons Android (retour, accueil…).
 //
-// React Native, react-native-screens et les Modal changent les réglages des
-// barres système à des moments imprévisibles, avec l'ancienne méthode
-// (systemUiVisibility, jusqu'à Android 11) ou la nouvelle
-// (WindowInsetsController). Au lieu de courir après chacun, une garde vérifie
-// avant chaque image dessinée que les boutons ont la bonne couleur et la
-// remet sinon. La vérification ne fait que lire quelques entiers.
+// Une garde par fenêtre vérifie avant chaque image que les boutons ont la
+// bonne couleur, et la remet sinon.
 //
-// Certaines surcouches (MIUI…) choisissent elles-mêmes la couleur des boutons
-// quand la barre est entièrement transparente. Jusqu'à Android 14, la barre
-// reçoit donc un fond presque opaque de la couleur de l'app (comme le fait
-// Android pour garantir le contraste), et redevient transparente dans les
-// visionneuses. À partir d'Android 15, cette couleur est ignorée.
+// Jusqu'à Android 11, cela ne suffit pas : quand React Native change la
+// couleur de la barre d'état, les boutons peuvent s'afficher en blanc alors
+// que le réglage lu est toujours « foncé » (constaté sous MIUI 12). Réécrire
+// la même valeur est alors sans effet : la garde passe un court instant par
+// « clair » pour qu'Android reçoive un vrai changement.
+//
+// Tout ce qui touche à une fenêtre doit tourner sur le fil principal.
 
-private const val SDK_IGNORES_NAVIGATION_BAR_COLOR = 35
+// Voile clair standard d'Android derrière les boutons.
+private val LIGHT_BACKGROUND = Color.argb(0xe6, 0xff, 0xff, 0xff)
 
-// Fond de l'app (#fff8f5) à 90 % d'opacité.
-private val LIGHT_NAVIGATION_BAR_COLOR = Color.argb(0xe6, 0xff, 0xf8, 0xf5)
+// Lus et modifiés sur le fil principal uniquement.
+private object Settings {
+  var buttonsDark = true
 
-private fun navigationBarColorFor(dark: Boolean) = if (dark) LIGHT_NAVIGATION_BAR_COLOR else Color.TRANSPARENT
+  // Durée du passage par « clair » ; 0 : désactivé.
+  var refreshHoldMs = 100
 
-@Suppress("DEPRECATION")
-private fun Window.hasNavigationBarButtonsDark(dark: Boolean): Boolean {
-  if (Build.VERSION.SDK_INT < SDK_IGNORES_NAVIGATION_BAR_COLOR &&
-    navigationBarColor != navigationBarColorFor(dark)
-  ) {
-    return false
-  }
-  if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
-    val legacyDark = (decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) != 0
-    if (legacyDark != dark) return false
-  }
-  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-    val controller = insetsController ?: return true
-    val appearanceDark =
-      (controller.systemBarsAppearance and WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS) != 0
-    if (appearanceDark != dark) return false
-  }
-  return true
+  // Voile clair derrière les boutons foncés (jusqu'à Android 14).
+  var lightBackground = false
 }
 
 @Suppress("DEPRECATION")
-private fun Window.setNavigationBarButtonsDark(dark: Boolean) {
-  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-    return // Boutons foncés impossibles avant Android 8.
-  }
-  if (hasNavigationBarButtonsDark(dark)) return
+private fun Window.hasLegacyFlag(flag: Int): Boolean = (decorView.systemUiVisibility and flag) != 0
 
-  if (Build.VERSION.SDK_INT < SDK_IGNORES_NAVIGATION_BAR_COLOR) {
-    navigationBarColor = navigationBarColorFor(dark)
+@Suppress("DEPRECATION")
+private fun Window.applyBackground(dark: Boolean) {
+  if (Build.VERSION.SDK_INT >= 35) return // Couleur ignorée depuis Android 15.
+
+  if (Settings.lightBackground && dark) {
+    if (navigationBarColor != LIGHT_BACKGROUND) navigationBarColor = LIGHT_BACKGROUND
+  } else if (navigationBarColor == LIGHT_BACKGROUND) {
+    navigationBarColor = Color.TRANSPARENT
   }
-  if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
+}
+
+@Suppress("DEPRECATION")
+private fun Window.applyButtons(dark: Boolean) {
+  if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R &&
+    hasLegacyFlag(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) != dark
+  ) {
     val flags = decorView.systemUiVisibility
     decorView.systemUiVisibility =
       if (dark) {
@@ -76,23 +70,85 @@ private fun Window.setNavigationBarButtonsDark(dark: Boolean) {
         flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
       }
   }
-  WindowInsetsControllerCompat(this, decorView).isAppearanceLightNavigationBars = dark
+
+  val controller = WindowInsetsControllerCompat(this, decorView)
+  if (controller.isAppearanceLightNavigationBars != dark) {
+    controller.isAppearanceLightNavigationBars = dark
+  }
+}
+
+private class NavigationBarGuard(window: Window) : ViewTreeObserver.OnPreDrawListener {
+  // Référence faible : la garde ne doit pas retenir une fenêtre fermée.
+  private val windowRef = WeakReference(window)
+  private var statusBarDark = window.hasLegacyFlag(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)
+  private var isRefreshing = false
+  private val endRefresh = Runnable {
+    isRefreshing = false
+    apply()
+  }
+
+  // Diagnostic : nombre de passages par « clair ».
+  var refreshCount = 0
+    private set
+
+  fun apply() {
+    val window = windowRef.get() ?: return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return // Boutons foncés impossibles.
+
+    window.applyBackground(Settings.buttonsDark)
+    window.applyButtons(Settings.buttonsDark && !isRefreshing)
+  }
+
+  override fun onPreDraw(): Boolean {
+    refreshIfStatusBarChanged()
+    apply()
+    return true
+  }
+
+  private fun refreshIfStatusBarChanged() {
+    if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) return
+    val window = windowRef.get() ?: return
+
+    val isDark = window.hasLegacyFlag(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)
+    if (isDark == statusBarDark) return
+    statusBarDark = isDark
+
+    if (!Settings.buttonsDark || Settings.refreshHoldMs <= 0) return
+    isRefreshing = true
+    refreshCount += 1
+    UiThreadUtil.removeOnUiThread(endRefresh)
+    UiThreadUtil.runOnUiThread(endRefresh, Settings.refreshHoldMs.toLong())
+  }
+}
+
+private val guards = WeakHashMap<Window, NavigationBarGuard>()
+
+private fun guard(window: Window) {
+  val guard =
+    guards.getOrPut(window) {
+      NavigationBarGuard(window).also { window.decorView.viewTreeObserver.addOnPreDrawListener(it) }
+    }
+  guard.apply()
 }
 
 @Suppress("DEPRECATION")
-private fun Window.debugState(): Map<String, Any?> {
-  val flags = decorView.systemUiVisibility
-  val appearance =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) insetsController?.systemBarsAppearance else null
-  return mapOf(
+private fun Window.debugState(): Map<String, Any?> =
+  mapOf(
     "sdk" to Build.VERSION.SDK_INT,
-    "legacyLightNavigationBar" to ((flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) != 0),
-    "legacyLightStatusBar" to ((flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) != 0),
-    "appearance" to appearance,
+    "wantedDark" to Settings.buttonsDark,
+    "legacyNavDark" to hasLegacyFlag(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR),
+    "legacyStatusDark" to hasLegacyFlag(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR),
+    "controllerNavDark" to
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        insetsController?.let {
+          (it.systemBarsAppearance and WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS) != 0
+        }
+      } else {
+        null
+      },
     "navigationBarColor" to String.format("#%08X", navigationBarColor),
-    "buttonsDark" to SystemBarsModule.buttonsDarkForDebug,
+    "refreshCount" to guards[this]?.refreshCount,
   )
-}
 
 class SystemBarsModule : Module(), ExtraWindowEventListener {
   private val reactContext get() = appContext.reactContext as? ReactApplicationContext
@@ -108,14 +164,21 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
       reactContext?.removeExtraWindowEventListener(this@SystemBarsModule)
     }
 
+    // Au démarrage, Expo rejoue cet événement depuis le fil JavaScript :
+    // sans ce renvoi vers le fil principal, l'app plante au lancement.
     OnActivityEntersForeground {
-      appContext.currentActivity?.window?.let { guard(it) }
+      UiThreadUtil.runOnUiThread { guardActivityWindow() }
     }
 
     AsyncFunction("setNavigationBarButtonsDark") { dark: Boolean ->
-      buttonsDark = dark
-      appContext.currentActivity?.window?.let { guard(it) }
-      guards.keys.toList().forEach { it.setNavigationBarButtonsDark(dark) }
+      Settings.buttonsDark = dark
+      applyToAllWindows()
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("configure") { refreshHoldMs: Int, lightBackground: Boolean ->
+      Settings.refreshHoldMs = refreshHoldMs
+      Settings.lightBackground = lightBackground
+      applyToAllWindows()
     }.runOnQueue(Queues.MAIN)
 
     // Diagnostic (mode développement) : état réel de la fenêtre de l'app.
@@ -124,35 +187,24 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
     }.runOnQueue(Queues.MAIN)
   }
 
-  // Fenêtres des Modal (visionneuses photo, formulaires…).
+  // Fenêtres des Modal (visionneuses photo, formulaires…). React Native
+  // appelle ces deux méthodes sur le fil principal.
   override fun onExtraWindowCreate(window: Window) {
     guard(window)
   }
 
   override fun onExtraWindowDestroy(window: Window) {
-    val listener = guards.remove(window) ?: return
+    val guard = guards.remove(window) ?: return
     val observer = window.decorView.viewTreeObserver
-    if (observer.isAlive) observer.removeOnPreDrawListener(listener)
+    if (observer.isAlive) observer.removeOnPreDrawListener(guard)
   }
 
-  companion object {
-    private var buttonsDark = true
-    internal val buttonsDarkForDebug get() = buttonsDark
-    private val guards = WeakHashMap<Window, ViewTreeObserver.OnPreDrawListener>()
+  private fun guardActivityWindow() {
+    appContext.currentActivity?.window?.let { guard(it) }
+  }
 
-    private fun guard(window: Window) {
-      window.setNavigationBarButtonsDark(buttonsDark)
-      if (guards.containsKey(window)) return
-
-      // Référence faible : la garde ne doit pas retenir une fenêtre fermée.
-      val windowRef = WeakReference(window)
-      val listener =
-        ViewTreeObserver.OnPreDrawListener {
-          windowRef.get()?.setNavigationBarButtonsDark(buttonsDark)
-          true
-        }
-      window.decorView.viewTreeObserver.addOnPreDrawListener(listener)
-      guards[window] = listener
-    }
+  private fun applyToAllWindows() {
+    guardActivityWindow()
+    guards.values.toList().forEach { it.apply() }
   }
 }

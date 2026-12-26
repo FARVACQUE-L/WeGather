@@ -2,6 +2,7 @@ import { usePathname } from "expo-router";
 import { useEffect } from "react";
 
 import {
+  configureNavigationBar,
   getSystemBarsDebugState,
   setNavigationBarButtonsDark,
 } from "../../modules/system-bars";
@@ -11,10 +12,14 @@ import {
 // (modules/system-bars) garde ensuite cette couleur, quoi que fassent
 // React Native et les autres bibliothèques.
 
+// Réglables ici sans refaire de build (voir modules/system-bars).
+const NAVIGATION_BAR_OPTIONS = { refreshHoldMs: 100, lightBackground: false };
+
 let openViewers = 0;
 
 // À appeler une fois au démarrage : installe la garde, boutons foncés.
 export const startNavigationBarGuard = () => {
+  configureNavigationBar(NAVIGATION_BAR_OPTIONS);
   setNavigationBarButtonsDark(openViewers === 0);
 };
 
