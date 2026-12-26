@@ -13,7 +13,7 @@ import {
 // React Native et les autres bibliothèques.
 
 // Réglables ici sans refaire de build (voir modules/system-bars).
-const NAVIGATION_BAR_OPTIONS = { refreshHoldMs: 100, lightBackground: false };
+const NAVIGATION_BAR_OPTIONS = { settleDelayMs: 50, nudgeMs: 50 };
 
 let openViewers = 0;
 

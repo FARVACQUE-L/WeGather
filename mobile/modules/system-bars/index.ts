@@ -5,7 +5,7 @@ import { Platform } from "react-native";
 // et des builds qui ne le contiennent pas encore : les appels sont ignorés.
 const SystemBars = requireOptionalNativeModule<{
   setNavigationBarButtonsDark: (dark: boolean) => Promise<void>;
-  configure: (refreshHoldMs: number, lightBackground: boolean) => Promise<void>;
+  configure: (settleDelayMs: number, nudgeMs: number) => Promise<void>;
   getDebugState: () => Promise<Record<string, unknown> | null>;
 }>("WeGatherSystemBars");
 
@@ -19,14 +19,13 @@ export const setNavigationBarButtonsDark = (dark: boolean) => {
   SystemBars?.setNavigationBarButtonsDark(dark).catch(() => {});
 };
 
-// refreshHoldMs : jusqu'à Android 11, durée du passage par « clair » qui force
-// Android à réafficher les boutons foncés (0 : désactivé).
-// lightBackground : voile clair derrière les boutons, jusqu'à Android 14.
+// Android 11 seulement : durées de la resynchronisation des boutons (voir
+// settle dans SystemBarsModule.kt).
 export const configureNavigationBar = (options: {
-  refreshHoldMs: number;
-  lightBackground: boolean;
+  settleDelayMs: number;
+  nudgeMs: number;
 }) => {
-  SystemBars?.configure?.(options.refreshHoldMs, options.lightBackground).catch(
+  SystemBars?.configure?.(options.settleDelayMs, options.nudgeMs).catch(
     () => {},
   );
 };
