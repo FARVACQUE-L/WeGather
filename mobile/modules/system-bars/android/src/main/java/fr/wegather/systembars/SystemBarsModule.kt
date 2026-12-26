@@ -29,7 +29,7 @@ import java.util.WeakHashMap
 // l'ancien change. Dès qu'une bibliothèque touche au nouveau (à l'ouverture
 // d'une Modal, par exemple), l'ancien est ignoré et l'écran garde une couleur
 // périmée. La garde rend alors la main à l'ancien réglage, puis provoque un
-// recalcul (voir settle).
+// recalcul (voir settle). MIUI 12 ne suit pas toujours pour autant.
 //
 // Ne pas lire la couleur avec WindowInsetsControllerCompat : jusque dans la
 // version 1.17, cette lecture modifie la fenêtre et demande une nouvelle
@@ -37,17 +37,15 @@ import java.util.WeakHashMap
 //
 // Tout ce qui touche à une fenêtre doit tourner sur le fil principal.
 
-// Lus et modifiés sur le fil principal uniquement.
-private object Settings {
-  var buttonsDark = true
+// Android 11 : attente avant de rétablir l'affichage, le temps que les autres
+// bibliothèques aient fini.
+private const val SETTLE_DELAY_MS = 50L
 
-  // Android 11 : attente avant de rétablir l'affichage, le temps que les
-  // autres bibliothèques aient fini.
-  var settleDelayMs = 50
+// Android 11 : durée du changement sans effet visible qui provoque le recalcul.
+private const val NUDGE_MS = 50L
 
-  // Android 11 : durée du changement sans effet visible qui provoque le recalcul.
-  var nudgeMs = 50
-}
+// Lu et modifié sur le fil principal uniquement.
+private var buttonsDark = true
 
 private fun Window.hasLegacyFlag(flag: Int): Boolean = (decorView.systemUiVisibility and flag) != 0
 
@@ -65,18 +63,12 @@ private class NavigationBarGuard(window: Window) : ViewTreeObserver.OnPreDrawLis
   private var isControllerSet = false
   private var wasImmersive: Boolean? = null
 
-  // Diagnostic.
-  var drawCount = 0
-    private set
-  var settleCount = 0
-    private set
-
   private val beginSettle = Runnable { beginSettle() }
   private val endSettle = Runnable { endSettle() }
 
   fun apply() {
     val window = windowRef.get() ?: return
-    val dark = Settings.buttonsDark
+    val dark = buttonsDark
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       val controller = window.insetsController ?: return
@@ -92,7 +84,6 @@ private class NavigationBarGuard(window: Window) : ViewTreeObserver.OnPreDrawLis
   }
 
   override fun onPreDraw(): Boolean {
-    drawCount += 1
     settleIfStatusBarChanged()
     apply()
     return true
@@ -112,14 +103,13 @@ private class NavigationBarGuard(window: Window) : ViewTreeObserver.OnPreDrawLis
     if (Build.VERSION.SDK_INT != Build.VERSION_CODES.R) return
 
     UiThreadUtil.removeOnUiThread(beginSettle)
-    UiThreadUtil.runOnUiThread(beginSettle, Settings.settleDelayMs.toLong())
+    UiThreadUtil.runOnUiThread(beginSettle, SETTLE_DELAY_MS)
   }
 
   private fun beginSettle() {
     val window = windowRef.get() ?: return
     if (!window.decorView.isAttachedToWindow) return
 
-    settleCount += 1
     // Renvoyer les attributs de la fenêtre efface le nouveau réglage :
     // Android repart de l'ancien.
     window.setAttributes(window.attributes)
@@ -133,7 +123,7 @@ private class NavigationBarGuard(window: Window) : ViewTreeObserver.OnPreDrawLis
       window.setLegacyFlag(View.SYSTEM_UI_FLAG_IMMERSIVE, !isImmersive)
     }
     UiThreadUtil.removeOnUiThread(endSettle)
-    UiThreadUtil.runOnUiThread(endSettle, Settings.nudgeMs.toLong())
+    UiThreadUtil.runOnUiThread(endSettle, NUDGE_MS)
   }
 
   private fun endSettle() {
@@ -158,19 +148,6 @@ private fun applyToGuardedWindows() {
   }
 }
 
-private fun Window.debugState(): Map<String, Any?> =
-  mapOf(
-    "sdk" to Build.VERSION.SDK_INT,
-    "wantedDark" to Settings.buttonsDark,
-    "navDark" to hasLegacyFlag(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR),
-    "statusDark" to hasLegacyFlag(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR),
-    // Android 11 : doit rester à 0 (nouveau réglage inutilisé).
-    "controller" to
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) insetsController?.systemBarsAppearance else null,
-    "settleCount" to guards[this]?.settleCount,
-    "drawCount" to guards[this]?.drawCount,
-  )
-
 class SystemBarsModule : Module(), ExtraWindowEventListener {
   private val reactContext get() = appContext.reactContext as? ReactApplicationContext
 
@@ -192,18 +169,8 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
     }
 
     AsyncFunction("setNavigationBarButtonsDark") { dark: Boolean ->
-      Settings.buttonsDark = dark
+      buttonsDark = dark
       applyToAllWindows()
-    }.runOnQueue(Queues.MAIN)
-
-    AsyncFunction("configure") { settleDelayMs: Int, nudgeMs: Int ->
-      Settings.settleDelayMs = settleDelayMs
-      Settings.nudgeMs = nudgeMs
-    }.runOnQueue(Queues.MAIN)
-
-    // Diagnostic (mode développement) : état réel de la fenêtre de l'app.
-    AsyncFunction("getDebugState") {
-      appContext.currentActivity?.window?.debugState()
     }.runOnQueue(Queues.MAIN)
   }
 
