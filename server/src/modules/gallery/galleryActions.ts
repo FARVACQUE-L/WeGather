@@ -5,6 +5,7 @@ import type { RequestHandler } from "express";
 
 import { isEventMember, readMemberEventId } from "../../helper/eventMembership";
 import { getPlanLimits } from "../../helper/planLimits";
+import { notifyEventMembers } from "../../helper/pushNotifications";
 import { removeUpload } from "../../helper/removeUpload";
 import { asText, isText, LIMITS } from "../../helper/validation";
 import { detectMimeType, UPLOADS_DIRECTORY } from "../../middleware/upload";
@@ -105,6 +106,13 @@ const uploadPhoto: RequestHandler = async (req, res, next) => {
       insertId,
       photoUrl,
     });
+
+    notifyEventMembers(
+      eventId,
+      userId,
+      "galerie",
+      (author) => `${author} a ajouté une photo à la galerie 📷`,
+    );
   } catch (error) {
     next(error);
   }

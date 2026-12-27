@@ -1,5 +1,7 @@
 import { type Href, router } from "expo-router";
 import {
+  Bell,
+  BellOff,
   ChevronRight,
   Flag,
   Images,
@@ -9,13 +11,14 @@ import {
   Trash2,
   UsersRound,
 } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
@@ -32,8 +35,45 @@ export default function PlusScreen() {
   const { uuid, event, group } = useEvent();
   const { user } = useAuth();
   const [isExiting, setIsExiting] = useState(false);
+  // null pendant le chargement ; la ligne est masquée si l'état n'a pas
+  // pu être lu (hors connexion).
+  const [muted, setMuted] = useState<boolean | null>(null);
+  const [notificationsUnavailable, setNotificationsUnavailable] =
+    useState(false);
+
+  useEffect(() => {
+    let isActive = true;
+    api<{ muted: boolean }>(`/api/events/${uuid}/notifications`)
+      .then((result) => {
+        if (isActive) setMuted(result.muted);
+      })
+      .catch(() => {
+        if (isActive) setNotificationsUnavailable(true);
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [uuid]);
 
   if (!event || !group) return null;
+
+  const toggleNotifications = async (enabled: boolean) => {
+    const previous = muted;
+    setMuted(!enabled);
+    try {
+      await api(`/api/events/${uuid}/notifications`, {
+        method: "PUT",
+        body: { muted: !enabled },
+      });
+    } catch (error) {
+      setMuted(previous);
+      Alert.alert(
+        "Impossible de changer les notifications",
+        error instanceof ApiError ? error.message : "Erreur serveur",
+      );
+    }
+  };
+  const NotificationIcon = muted ? BellOff : Bell;
 
   const isHost = group.host_id === user?.id;
 
@@ -119,6 +159,33 @@ export default function PlusScreen() {
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <ScreenHeader title="Plus" subtitle={event.event_name} />
       <ScrollView contentContainerStyle={styles.body}>
+        {!notificationsUnavailable && (
+          <View style={[styles.entry, buttonShadow]}>
+            <View style={styles.icon}>
+              <NotificationIcon size={22} color={colors.title} />
+            </View>
+            <View style={styles.text}>
+              <Text style={styles.title}>Notifications</Text>
+              <Text style={styles.subtitle}>
+                {muted
+                  ? "Coupées pour cet événement"
+                  : "Messages, réservations, dépenses, photos et groupe"}
+              </Text>
+            </View>
+            {muted === null ? (
+              <ActivityIndicator color={colors.accentDark} />
+            ) : (
+              <Switch
+                value={!muted}
+                onValueChange={toggleNotifications}
+                trackColor={{ false: colors.border, true: colors.accent }}
+                thumbColor={colors.neutral}
+                accessibilityLabel="Notifications de cet événement"
+              />
+            )}
+          </View>
+        )}
+
         {entries.map(({ Icon, title, subtitle, href }) => (
           <Pressable
             key={title}

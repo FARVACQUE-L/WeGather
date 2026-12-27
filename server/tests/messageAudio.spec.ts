@@ -19,6 +19,7 @@ import eventRepository from "../src/modules/event/eventRepository";
 import eventUserJoiningRepository from "../src/modules/event_user_joining/eventUserJoiningRepository";
 import messageActions from "../src/modules/message/messageActions";
 import messageRepository from "../src/modules/message/messageRepository";
+import pushTokenRepository from "../src/modules/push_token/pushTokenRepository";
 import userRepository from "../src/modules/user/userRepository";
 import * as socket from "../src/socket";
 
@@ -67,6 +68,10 @@ beforeEach(() => {
   jest
     .spyOn(eventUserJoiningRepository, "readBy")
     .mockResolvedValue([{}] as never);
+  // Pas de notification push : aucun membre n'a de téléphone enregistré.
+  jest
+    .spyOn(pushTokenRepository, "readEventContext")
+    .mockResolvedValue(undefined);
   jest.spyOn(socket, "getIo").mockReturnValue({
     to: () => ({ emit: jest.fn() }),
   } as never);

@@ -482,6 +482,8 @@ ENGINE = InnoDB;
 CREATE TABLE `event_user_joining` (
   `euj_id_event` INT NOT NULL,
   `euj_id_user` INT NOT NULL,
+  -- Notifications push coupées par le membre pour cet événement.
+  `euj_muted` TINYINT(1) NOT NULL DEFAULT 0,
 
   PRIMARY KEY (`euj_id_event`, `euj_id_user`),
 
@@ -493,4 +495,25 @@ CREATE TABLE `event_user_joining` (
   CONSTRAINT `fk_euj_user`
     FOREIGN KEY (`euj_id_user`)
     REFERENCES `user` (`user_id`))
+ENGINE = InnoDB;
+
+-- -----------------------------------------------------
+-- Table `push_token`
+-- -----------------------------------------------------
+-- Jeton Expo d'un téléphone (app mobile) : un appareil n'appartient qu'à
+-- un seul compte à la fois, le dernier connecté.
+CREATE TABLE `push_token` (
+  `push_token_id` INT NOT NULL AUTO_INCREMENT,
+  `push_token_value` VARCHAR(255) NOT NULL,
+  `push_token_id_user` INT NOT NULL,
+  `push_token_created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  PRIMARY KEY (`push_token_id`),
+
+  UNIQUE (`push_token_value`),
+
+  CONSTRAINT `fk_push_token_user`
+    FOREIGN KEY (`push_token_id_user`)
+    REFERENCES `user` (`user_id`)
+    ON DELETE CASCADE)
 ENGINE = InnoDB;

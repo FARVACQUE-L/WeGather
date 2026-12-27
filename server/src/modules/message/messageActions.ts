@@ -3,6 +3,7 @@ import path from "node:path";
 import type { RequestHandler } from "express";
 import { isEventMember, readMemberEventId } from "../../helper/eventMembership";
 import { fetchLinkPreview, findFirstUrl } from "../../helper/linkPreview";
+import { excerpt, notifyEventMembers } from "../../helper/pushNotifications";
 import { removeUpload } from "../../helper/removeUpload";
 import { isId, LIMITS } from "../../helper/validation";
 import { UPLOADS_DIRECTORY } from "../../middleware/upload";
@@ -155,6 +156,12 @@ const addMessage: RequestHandler = async (req, res, next) => {
     const io = getIo();
     io.to(`event-${req.params.eventUuid}`).emit("new-message", result);
     res.status(201).json(result);
+
+    notifyEventMembers(eventId, userId, "chat", (author) => {
+      if (audio) return `${author} : 🎤 Message vocal`;
+      if (image && !messageText) return `${author} : 📷 Photo`;
+      return `${author} : ${excerpt(messageText)}`;
+    });
 
     refreshLinkPreview(
       req.params.eventUuid,

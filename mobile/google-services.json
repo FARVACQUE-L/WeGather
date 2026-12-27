@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "114236464568",
+    "project_id": "wegather-78f2b",
+    "storage_bucket": "wegather-78f2b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:114236464568:android:8c8dde3291c8e70fcb834d",
+        "android_client_info": {
+          "package_name": "fr.wegather.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCIAmyqEh5Fe-O_sDRDfPjB-3qmcWdMU1o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

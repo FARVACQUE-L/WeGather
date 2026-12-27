@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "fr.wegather.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#f47a22",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -36,6 +37,14 @@
       "expo-font",
       "expo-secure-store",
       "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#f47a22",
+          "defaultChannel": "default"
+        }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-image-picker",
@@ -59,7 +68,17 @@
           "microphonePermission": "WeGather utilise le micro pour enregistrer des messages vocaux dans la messagerie de tes événements.",
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      "expo-asset",
+      [
+        "expo-navigation-bar",
+        {
+          "style": "dark",
+          "enforceContrast": false
+        }
+      ],
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

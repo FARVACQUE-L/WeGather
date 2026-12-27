@@ -147,3 +147,9 @@ export const joinEventLimit = rateLimit({
   message: "Trop de codes essayés. Réessayez dans quelques minutes.",
   key: userId,
 });
+
+export const pushTokenLimit = rateLimit({
+  windowMs: 15 * MINUTE,
+  max: 20,
+  message: TOO_MANY,
+});

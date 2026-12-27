@@ -13,6 +13,10 @@ import { BackButton } from "@/components/BackButton";
 import { colors, fonts, spacing } from "@/constants/theme";
 import { EventProvider, useEvent } from "@/context/EventContext";
 
+// Un écran ouvert directement (depuis une notification) garde les onglets
+// de l'événement en dessous, pour que le retour y mène.
+export const unstable_settings = { anchor: "(tabs)" };
+
 // Un événement = des onglets (accueil, groupe…) et le chat, ouvert
 // en plein écran par-dessus. Tous partagent les données de EventProvider.
 export default function EventLayout() {

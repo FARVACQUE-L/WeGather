@@ -5,6 +5,7 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import { Image } from "expo-image";
+import { useFocusEffect } from "expo-router";
 import {
   Camera,
   ImagePlus,
@@ -51,6 +52,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useEvent } from "@/context/EventContext";
 import { ApiError, api } from "@/lib/api";
 import { buildChatItems } from "@/lib/chat";
+import { setOpenChat } from "@/lib/notifications";
 import { CameraPermissionError, photoFile, pickPhoto } from "@/lib/photos";
 import { getSocket } from "@/lib/socket";
 import {
@@ -127,6 +129,15 @@ export default function ChatScreen() {
     });
     return () => subscription.remove();
   }, [markAsRead]);
+
+  // Pas de notification pour les messages de cette messagerie tant
+  // qu'elle est à l'écran.
+  useFocusEffect(
+    useCallback(() => {
+      setOpenChat(uuid);
+      return () => setOpenChat(null);
+    }, [uuid]),
+  );
 
   const loadMessages = useCallback(async () => {
     try {

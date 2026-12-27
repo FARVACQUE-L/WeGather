@@ -77,6 +77,22 @@ class eventUserJoiningRepository {
     return result.affectedRows;
   }
 
+  async readMuted(id_event: number, id_user: number) {
+    const [rows] = await databaseClient.query<Rows>(
+      "SELECT euj_muted FROM event_user_joining WHERE euj_id_event = ? AND euj_id_user = ?",
+      [id_event, id_user],
+    );
+
+    return Boolean(rows[0]?.euj_muted);
+  }
+
+  async setMuted(id_event: number, id_user: number, muted: boolean) {
+    await databaseClient.query<Result>(
+      "UPDATE event_user_joining SET euj_muted = ? WHERE euj_id_event = ? AND euj_id_user = ?",
+      [muted ? 1 : 0, id_event, id_user],
+    );
+  }
+
   async leave(id_event: number, id_user: number) {
     const [result] = await databaseClient.query<Result>(
       "DELETE FROM event_user_joining WHERE euj_id_event = ? AND euj_id_user = ?",
